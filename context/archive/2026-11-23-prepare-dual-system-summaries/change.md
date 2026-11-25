@@ -1,10 +1,10 @@
 ---
 change_id: prepare-dual-system-summaries
 title: Podsumowania Jiry i MyWork
-status: impl_reviewed
+status: archived
 created: 2026-11-23
 updated: 2026-11-25
-archived_at: null
+archived_at: 2026-11-25T09:34:07Z
 ---
 
 ## Notes

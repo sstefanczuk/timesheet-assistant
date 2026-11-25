@@ -153,7 +153,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Po dodawaniu od zera i kopiowaniu na dzisiaj sprawdzamy US-01, rozdzielenie wpisów tego samego ticketa i blokadę podsumowania przy sumie innej niż 7 h 12 min.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-03: Wybór zaległego dnia
 
@@ -243,3 +243,5 @@ Wykonalność automatyzacji interfejsu na runnerze pozostaje pytaniem F-01. Decy
 - **S-08: Użytkownik może skopiować wybrane wpisy z trzech ostatnich wcześniejszych dni zawierających wpisy i doładować kolejny starszy dzień; może bezpośrednio skopiować pojedynczy wpis na dzisiaj lub wybrać inny dzień docelowy. Kopie są niezależne od oryginału i można je edytować przed podsumowaniem.** — Archived 2026-11-23 → `context/archive/2026-11-23-copy-earlier-day-entries/`. Lesson: —.
 
 - **S-09: Użytkownik przegląda dzisiejsze i wcześniejsze wpisy we wspólnej tabeli oraz dodaje i edytuje wpisy w formularzu; decyzja S-09 z 2026-11-21 zachowuje dzisiaj jako dzień w toku.** — Archived 2026-11-23 → `context/archive/2026-11-20-redesign-entry-experience/`. Lesson: —.
+
+- **S-02: Użytkownik może otworzyć osobne podsumowania kompletnego dnia i kopiować teksty do Jiry i MyWork; dodatkowe 48 min otrzymuje najdłuższy pojedynczy wpis, przy remisie pierwszy zapisany.** — Archived 2026-11-25 → `context/archive/2026-11-23-prepare-dual-system-summaries/`. Lesson: —.
