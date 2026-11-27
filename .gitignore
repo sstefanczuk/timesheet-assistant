@@ -2,6 +2,9 @@
 .agents/**/10x-*
 .agents/prompts/
 .agents/.10x-cli-manifest.json
+.agents/skills/pack-init/SKILL.md
+.agents/skills/setup-cicd/SKILL.md
+.agents/skills/tf-registry/SKILL.md
 
 # .NET build and test output
 **/bin/
