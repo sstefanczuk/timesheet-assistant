@@ -154,12 +154,12 @@ No data migration. All desktop test data must be scenario-owned and synthetic; p
 
 #### Automated
 
-- [x] 2.1 Pure UnitTests pass, including isolated invalid-duration add and update without store mutation.
-- [x] 2.2 Desktop UI scenarios pass against a freshly published Release EXE, including invalid edit and literal text before and after restart.
+- [x] 2.1 Pure UnitTests pass, including isolated invalid-duration add and update without store mutation. — 8ef0a47
+- [x] 2.2 Desktop UI scenarios pass against a freshly published Release EXE, including invalid edit and literal text before and after restart. — 8ef0a47
 
 ### Phase 3: Verification and cookbook
 
 #### Automated
 
-- [ ] 3.1 Release solution build and pure UnitTests pass before packaging; the full UiTests project passes against the freshly published EXE and configured prior baseline with a nonempty TRX and no failures or skips.
-- [ ] 3.2 Verification evidence and §6.1–6.2 cookbook entries match the shipped tests and actual results; `git diff --check` passes.
+- [x] 3.1 Release solution build and pure UnitTests pass before packaging; the full UiTests project passes against the freshly published EXE and configured prior baseline with a nonempty TRX and no failures or skips.
+- [x] 3.2 Verification evidence and §6.1–6.2 cookbook entries match the shipped tests and actual results; `git diff --check` passes.

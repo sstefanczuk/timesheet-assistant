@@ -78,7 +78,10 @@ future databases, an unreadable file followed by Retry, first-start lease failur
 followed by Retry, and failed update under a test-owned SQLite transaction.
 Only failure fixtures use direct database preparation; ordinary entries are saved
 through the visible UI. Native SQLite is a UiTests dependency for bounded failure
-setup, never a UnitTests dependency.
+setup, never a UnitTests dependency. Failed update and add scenarios also assert
+the absence of a success status, retained input and committed data after restart,
+followed by a successful retry. Recording scenarios verify an invalid duration edit
+does not change the saved record and markup-like text remains literal after restart.
 
 `WorkEntryHistoryTests` cover empty and one/two-day history, Today/add-from-scratch,
 six sparse dates including Saturday and multi-year-old work, full field values,

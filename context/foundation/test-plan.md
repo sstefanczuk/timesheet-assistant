@@ -89,10 +89,10 @@ Zielony obecny build CI nie dowodzi działania desktop UI. Odbiór F-01 wymaga u
 ## 6. Cookbook Patterns
 
 ### 6.1 Czysta logika i granice czasu
-TBD — see §3 Phase 1 and Phase 2: walidacja, sumy i niezależne wartości oczekiwane z PRD.
+`src/TimesheetAssistant.UnitTests/Features/Workdays/WorkdayServiceTests.cs` sprawdza osobno dodanie i edycję z poprawnym ID i tytułem oraz `6h 60m`. Oczekuje błędu czasu, braku wywołania magazynu i zachowania wcześniej zapisanego wpisu. Fake store nie używa SQLite ani dysku. Granice parsera znajdują się w `DurationParserTests.cs`; oczekiwania podawaj niezależnie od kodu produkcyjnego. Uruchom `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj -c Release`.
 
 ### 6.2 Zapis, błąd i restart
-TBD — see §3 Phase 1: izolowane dane scenariusza i rzeczywisty EXE.
+`src/TimesheetAssistant.UiTests/Features/Workdays/WorkdayStorageTests.cs` zapisuje dane przez UI, blokuje SQLite transakcją należącą do scenariusza i sprawdza błąd, zachowany formularz oraz brak komunikatu sukcesu dla nieudanej operacji. Po zwolnieniu blokady restart potwierdza wcześniejszy wpis i brak nieudanego zapisu; ponowna próba sprawdza odzyskanie. Nie opieraj asercji na starym komunikacie sukcesu. `WorkdayRecordingTests.cs` sprawdza błędną edycję czasu po restarcie oraz dokładny tekst `<b>literal</b>` i `O'Reilly & Co`, brak elementu `b` w komórce i zachowanie osobnego wpisu. `DesktopScenario` izoluje dane, a każdy start ma własny profil WebView2. Uruchom pełny projekt UiTests na świeżo opublikowanym EXE oraz z poprzednim EXE według `src/TimesheetAssistant.UiTests/README.md`; wynik lokalny nie potwierdza F-01.
 
 ### 6.3 Podsumowania obu systemów
 TBD — see §3 Phase 2: zapis → restart → podsumowania i przypadki remisów.
