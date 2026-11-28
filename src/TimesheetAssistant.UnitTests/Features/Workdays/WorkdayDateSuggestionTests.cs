@@ -83,6 +83,22 @@ public class WorkdayDateSuggestionTests
     }
 
     [Fact]
+    public async Task Suggestion_falls_back_to_saturday_when_source_is_friday()
+    {
+        // Arrange
+        var store = new FakeWorkEntryStore();
+        var saturday = new DateOnly(2026, 11, 28);
+        var service = new WorkdayService(store, () => saturday);
+
+        // Act
+        var result = await service.SuggestNextIncompleteWeekdayAsync(new DateOnly(2026, 11, 27));
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.SuggestedDate.ShouldBe(saturday);
+    }
+
+    [Fact]
     public async Task Suggestion_returns_today_without_storage_reads_for_source_today()
     {
         // Arrange

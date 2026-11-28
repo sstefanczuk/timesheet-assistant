@@ -26,7 +26,8 @@ public sealed class WorkEntryDuplicationTests
             await history.DatesAsync(days.Take(3).Select(day => day.Date).ToArray());
 
             var visibleSource = days[0];
-            await DuplicateAsync(history, screen, visibleSource, NextWeekday(visibleSource.Date.AddDays(1)));
+            var nextWeekday = NextWeekday(visibleSource.Date.AddDays(1));
+            await DuplicateAsync(history, screen, visibleSource, nextWeekday <= today ? nextWeekday : today);
             await screen.Button("Cancel").ClickAsync();
             await Expect(history.Row(visibleSource.Date, visibleSource.Identities[0])).ToHaveCountAsync(1);
             await Expect(history.Day(visibleSource.Date).Locator("tr[data-entry-id]")).ToHaveCountAsync(visibleSource.Entries.Length);

@@ -170,6 +170,7 @@ public sealed class WorkdayStorageTests
                 await screen.Button("Save").ClickAsync();
                 await Expect(screen.Alerts.Filter(new() { HasText = "Could not save this entry" }))
                     .ToBeVisibleAsync(new() { Timeout = launch.UiTimeoutMilliseconds });
+                await Expect(screen.Status).Not.ToHaveTextAsync("Entry updated.");
                 await Expect(screen.Field("Item title")).ToHaveValueAsync("Unsaved title");
                 await Expect(screen.Field("Work description (optional)")).ToHaveValueAsync("Kept draft");
                 await Expect(screen.Field("Duration")).ToHaveValueAsync("2h");
@@ -191,6 +192,57 @@ public sealed class WorkdayStorageTests
             await screen.Field("Duration").FillAsync("2h");
             await screen.SaveAsync("Entry updated.");
             await screen.TotalsAsync("2h", "Remaining: 5h 12m");
+        });
+    }
+
+    [Fact]
+    public async Task Failed_add_preserves_existing_entry_and_can_be_retried_after_restart()
+    {
+        var scenario = new DesktopScenario();
+        await scenario.RunAsync(async () =>
+        {
+            var launch = await scenario.LaunchAsync();
+            var screen = new WorkdayScreen(launch);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await screen.AddAsync("LOCK-1", "Committed title", "Original", "1h");
+            await launch.DisposeAsync();
+
+            launch = await scenario.LaunchAsync();
+            screen = new WorkdayScreen(launch);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await screen.FillAsync("LOCK-2", "Unsaved title", "Kept draft", "2h");
+            await Expect(screen.Status).Not.ToHaveTextAsync("Entry saved.");
+
+            using (var connection = OpenDatabase(scenario.DatabasePath))
+            using (var transaction = connection.BeginTransaction())
+            {
+                launch.RecordStage("test-owned SQLite write lock acquired");
+                await screen.Button("Save").ClickAsync();
+                await Expect(screen.Alerts.Filter(new() { HasText = "Could not save this entry" }))
+                    .ToBeVisibleAsync(new() { Timeout = launch.UiTimeoutMilliseconds });
+                await Expect(screen.Status).Not.ToHaveTextAsync("Entry saved.");
+                await Expect(screen.Field("Jira ID")).ToHaveValueAsync("LOCK-2");
+                await Expect(screen.Field("Item title")).ToHaveValueAsync("Unsaved title");
+                await Expect(screen.Field("Work description (optional)")).ToHaveValueAsync("Kept draft");
+                await Expect(screen.Field("Duration")).ToHaveValueAsync("2h");
+                await screen.EntriesAsync(["LOCK-1", "Committed title", "Original", "1h"]);
+
+                transaction.Rollback();
+            }
+
+            launch.RecordStage("test-owned SQLite write lock released");
+            await launch.DisposeAsync();
+            var restarted = await scenario.LaunchAsync();
+            screen = new WorkdayScreen(restarted);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await screen.EntriesAsync(["LOCK-1", "Committed title", "Original", "1h"]);
+            await screen.AddAsync("LOCK-2", "Unsaved title", "Kept draft", "2h");
+            await screen.EntriesAsync(
+                ["LOCK-1", "Committed title", "Original", "1h"],
+                ["LOCK-2", "Unsaved title", "Kept draft", "2h"]);
         });
     }
 
