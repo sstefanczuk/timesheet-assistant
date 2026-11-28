@@ -161,5 +161,5 @@ No data migration. All desktop test data must be scenario-owned and synthetic; p
 
 #### Automated
 
-- [x] 3.1 Release solution build and pure UnitTests pass before packaging; the full UiTests project passes against the freshly published EXE and configured prior baseline with a nonempty TRX and no failures or skips.
-- [x] 3.2 Verification evidence and §6.1–6.2 cookbook entries match the shipped tests and actual results; `git diff --check` passes.
+- [x] 3.1 Release solution build and pure UnitTests pass before packaging; the full UiTests project passes against the freshly published EXE and configured prior baseline with a nonempty TRX and no failures or skips. — d6b6afc
+- [x] 3.2 Verification evidence and §6.1–6.2 cookbook entries match the shipped tests and actual results; `git diff --check` passes. — d6b6afc

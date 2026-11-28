@@ -1,7 +1,7 @@
 ---
 change_id: testing-persistence-and-saving
 title: Test persistence and saving
-status: implementing
+status: implemented
 created: 2026-11-28
 updated: 2026-11-28
 archived_at: null
