@@ -51,6 +51,31 @@ public class WorkdayServiceTests
     }
 
     [Theory]
+    [InlineData("add")]
+    [InlineData("update")]
+    public async Task Invalid_duration_alone_preserves_existing_entry_without_store_mutation(string operation)
+    {
+        // Arrange
+        var store = new FakeWorkEntryStore();
+        var original = await store.AddAsync(_today, new("KEEP-1", "Original", "Saved", 60));
+        var service = CreateService(store);
+        var callsBefore = store.Calls;
+        var invalid = new WorkEntryInput("VALID-1", "Valid title", "Draft", "6h 60m");
+
+        // Act
+        var result = operation == "add" ? await service.AddAsync(_today, invalid)
+            : await service.UpdateAsync(original.Id, _today, invalid);
+
+        // Assert
+        result.IsSuccess.ShouldBeFalse();
+        result.FailureReason.ShouldBe(WorkdayFailure.Validation);
+        result.Errors!.Count.ShouldBe(1);
+        result.Errors.ShouldContainKey("Duration");
+        store.Calls.ShouldBe(callsBefore);
+        (await store.ReadAsync(_today)).ShouldHaveSingleItem().ShouldBe(original);
+    }
+
+    [Theory]
     [InlineData(2026, 11, 12)]
     [InlineData(2026, 11, 7)]
     [InlineData(2020, 1, 1)]

@@ -82,6 +82,64 @@ public sealed class WorkdayRecordingTests
     }
 
     [Fact]
+    public async Task Invalid_duration_edit_preserves_committed_entry_after_restart()
+    {
+        var scenario = new DesktopScenario();
+        await scenario.RunAsync(async () =>
+        {
+            var launch = await scenario.LaunchAsync();
+            var screen = new WorkdayScreen(launch);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await screen.AddAsync("VALID-1", "Original title", "Saved description", "1h");
+            await screen.EditAsync(0);
+            await screen.Field("Duration").FillAsync("6h 60m");
+            await screen.Button("Save").ClickAsync();
+            await Expect(screen.Field("Duration")).ToHaveAttributeAsync("aria-invalid", "true");
+            await Expect(screen.Alerts.Filter(new() { HasText = "Enter 1–1440 minutes" })).ToBeVisibleAsync();
+            await Expect(screen.Field("Duration")).ToHaveValueAsync("6h 60m");
+            await Expect(screen.Status).Not.ToHaveTextAsync("Entry updated.");
+            await launch.DisposeAsync();
+
+            var restarted = await scenario.LaunchAsync();
+            screen = new WorkdayScreen(restarted);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await screen.EntriesAsync(["VALID-1", "Original title", "Saved description", "1h"]);
+        });
+    }
+
+    [Fact]
+    public async Task Markup_like_text_remains_literal_and_preserves_existing_entry_after_restart()
+    {
+        var scenario = new DesktopScenario();
+        await scenario.RunAsync(async () =>
+        {
+            var launch = await scenario.LaunchAsync();
+            var screen = new WorkdayScreen(launch);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await screen.AddAsync("KEEP-1", "Existing entry", "Original", "1h");
+            await screen.AddAsync("TEXT-1", "<b>literal</b>", "O'Reilly & Co", "2h");
+            await AssertLiteralEntriesAsync(screen);
+            await launch.DisposeAsync();
+
+            var restarted = await scenario.LaunchAsync();
+            screen = new WorkdayScreen(restarted);
+            await screen.ReadyAsync();
+            await screen.DateAsync(WorkDate);
+            await AssertLiteralEntriesAsync(screen);
+        });
+    }
+
+    private static async Task AssertLiteralEntriesAsync(WorkdayScreen screen)
+    {
+        await screen.EntriesAsync(["KEEP-1", "Existing entry", "Original", "1h"],
+            ["TEXT-1", "<b>literal</b>", "O'Reilly & Co", "2h"]);
+        await Expect(screen.Rows.Nth(1).Locator("td").Nth(2).Locator("b")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task Validation_and_closing_add_dialog_preserve_draft_and_saved_entries()
     {
         var scenario = new DesktopScenario();

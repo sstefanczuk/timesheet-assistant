@@ -147,15 +147,15 @@ No data migration. All desktop test data must be scenario-owned and synthetic; p
 
 #### Automated
 
-- [x] 1.1 Existing failed-update and new failed-add desktop scenarios pass against a freshly published Release EXE and assert the specified failure, absence of success, data after restart and recovery.
-- [x] 1.2 Pure UnitTests pass before the package used by the desktop scenarios is produced.
+- [x] 1.1 Existing failed-update and new failed-add desktop scenarios pass against a freshly published Release EXE and assert the specified failure, absence of success, data after restart and recovery. — 93a30b0
+- [x] 1.2 Pure UnitTests pass before the package used by the desktop scenarios is produced. — 93a30b0
 
 ### Phase 2: Input safety and persistence
 
 #### Automated
 
-- [ ] 2.1 Pure UnitTests pass, including isolated invalid-duration add and update without store mutation.
-- [ ] 2.2 Desktop UI scenarios pass against a freshly published Release EXE, including invalid edit and literal text before and after restart.
+- [x] 2.1 Pure UnitTests pass, including isolated invalid-duration add and update without store mutation.
+- [x] 2.2 Desktop UI scenarios pass against a freshly published Release EXE, including invalid edit and literal text before and after restart.
 
 ### Phase 3: Verification and cookbook
 
