@@ -350,3 +350,11 @@ Author confirmation and automated execution must both pass before local S-01
 acceptance. No new CI runs, push or release is part of this change; F-01 and
 clean-device compatibility remain pending. The active workflow changes only its
 misleading unit-test wording; existing build/package/release behavior is retained.
+
+### CI/CD transition — 2026-12-03
+
+The `ci-cd-pipelines` change is prepared on a feature branch. Its workflow is not yet merged into main, so the historical main publication behavior above remains effective. The proposed workflow validates PRs, and a successful main build publishes a technical prerelease only after associating its exact commit with a merged PR to main. It does not publish on manual dispatch. The supported process excludes direct or force pushes moving main back to a previously merged commit. Published previews remain unsigned, and hosted desktop UI acceptance remains deferred to F-01; verify affected desktop flows locally.
+
+At initial inspection, main had no branch protection or rulesets. PR #1 then ran the `build` check successfully in Actions run 47100608593. GitHub branch protection now requires a pull request and the `build` check from GitHub Actions (app 15368), requires the branch to be up to date, enforces restrictions for administrators, and disables force pushes and deletion; no second reviewer is required. The protection was read back after configuration. End-to-end enforcement and post-merge publication remain to be verified in phase 3.
+
+If tag creation or release publication fails, inspect the run, tag and release state. Preserve existing tags and assets; do not overwrite or delete them as an automatic retry. Resolve the partial state deliberately and use a new run number for a new build when necessary. The packaging script accepts build numbers from 1 to 65535; address exhaustion before attempting a release.

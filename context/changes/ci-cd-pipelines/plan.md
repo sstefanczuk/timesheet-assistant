@@ -156,22 +156,22 @@ Inspect existing branch rules, required check names and release variable before 
 
 #### Automated
 
-- [x] 1.1 Workflow syntax and event eligibility checks pass for the specified positive and negative cases.
-- [x] 1.2 Release build and UnitTests pass locally using the repository project commands.
+- [x] 1.1 Workflow syntax and event eligibility checks pass for the specified positive and negative cases. — 98ba85d
+- [x] 1.2 Release build and UnitTests pass locally using the repository project commands. — 98ba85d
 
 #### Manual
 
-- [x] 1.3 Review the workflow permissions, exact-SHA flow, concurrency and failed-release recovery against the contract.
+- [x] 1.3 Review the workflow permissions, exact-SHA flow, concurrency and failed-release recovery against the contract. — 98ba85d
 
 ### Phase 2: Main protection and contributor workflow
 
 #### Automated
 
-- [ ] 2.1 GitHub settings inspection reports the effective main protection and required check, or records the specific access or capability blocker.
+- [x] 2.1 GitHub settings inspection reports the effective main protection and required check, or records the specific access or capability blocker.
 
 #### Manual
 
-- [ ] 2.2 Contributor instructions match the configured enforcement and distinguish local UI acceptance from deferred hosted UI testing.
+- [x] 2.2 Contributor instructions match the configured enforcement and distinguish local UI acceptance from deferred hosted UI testing.
 
 ### Phase 3: End-to-end verification
 
