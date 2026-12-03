@@ -11,6 +11,10 @@ Timesheet Assistant is a Windows desktop application built with .NET 10 MAUI Bla
 - Treat `context/archive/` as immutable. Create new change documentation under `context/changes/` instead of editing archived changes.
 - Keep credentials, signing certificates, build output, and Visual Studio state out of commits; follow @.gitignore.
 
+## Feature Branch and PR Workflow
+
+Create a feature branch from `main` and make feature commits there. Open a pull request to `main` and wait for the Windows build and pure unit tests before merging. As of 2026-12-03, GitHub protects main, requires a pull request and the successful GitHub Actions `build` check, enforces restrictions for administrators, and blocks force pushes and deletion. No second reviewer is required. Do not treat a green build as desktop UI acceptance: run the applicable real desktop UI tests locally, and retain F-01 for the deferred hosted gate.
+
 ## Build and Verification
 
 Run commands from the repository root on Windows with the .NET 10 SDK and `maui-windows` workload installed.
