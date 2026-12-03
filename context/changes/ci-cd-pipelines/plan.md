@@ -177,11 +177,11 @@ Inspect existing branch rules, required check names and release variable before 
 
 #### Automated
 
-- [x] 3.1 An actual PR run reports successful Release build and UnitTests, and its required check is associated with the PR.
-- [x] 3.2 An actual merged PR produces a published prerelease whose tag, package metadata and tested main SHA agree and whose ZIP checksum matches its sidecar.
-- [x] 3.3 Negative event tests show no release for an unmerged PR, direct push and manual dispatch, and a failed build or failed eligibility check cannot publish.
+- [x] 3.1 An actual PR run reports successful Release build and UnitTests, and its required check is associated with the PR. — e4f6eae
+- [x] 3.2 An actual merged PR produces a published prerelease whose tag, package metadata and tested main SHA agree and whose ZIP checksum matches its sidecar. — e4f6eae
+- [x] 3.3 Negative event tests show no release for an unmerged PR, direct push and manual dispatch, and a failed build or failed eligibility check cannot publish. — e4f6eae
 
 #### Manual
 
-- [x] 3.4 Confirm main protection prevents an unvalidated merge and ordinary direct push, or record the precise GitHub restriction that blocks enforcement.
-- [x] 3.5 Review the release assets and notes and record the local desktop UI verification status without claiming hosted UI acceptance.
+- [x] 3.4 Confirm main protection prevents an unvalidated merge and ordinary direct push, or record the precise GitHub restriction that blocks enforcement. — c693b36
+- [x] 3.5 Review the release assets and notes and record the local desktop UI verification status without claiming hosted UI acceptance. — c693b36
