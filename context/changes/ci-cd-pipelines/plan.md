@@ -183,5 +183,5 @@ Inspect existing branch rules, required check names and release variable before 
 
 #### Manual
 
-- [ ] 3.4 Confirm main protection prevents an unvalidated merge and ordinary direct push, or record the precise GitHub restriction that blocks enforcement.
-- [ ] 3.5 Review the release assets and notes and record the local desktop UI verification status without claiming hosted UI acceptance.
+- [x] 3.4 Confirm main protection prevents an unvalidated merge and ordinary direct push, or record the precise GitHub restriction that blocks enforcement.
+- [x] 3.5 Review the release assets and notes and record the local desktop UI verification status without claiming hosted UI acceptance.

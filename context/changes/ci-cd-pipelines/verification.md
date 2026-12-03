@@ -15,3 +15,9 @@
 - Attempting to create existing ref `refs/tags/v0.1.0-preview.35` through the same GitHub refs API used by the release workflow returned HTTP 422 Reference already exists. The tag still pointed at `c2deba0f6bd8efb99e53aeea2a686b5797fa44bb` and no additional release appeared. This verifies collision handling at the API boundary, not a complete failed release-job run.
 
 - The temporary private repository `sstefanczuk/timesheet-assistant-ci-fixture-20261203` remains: deletion returned HTTP 403 because the current GitHub CLI token lacks the `delete_repo` scope. No releases were created there.
+
+## Follow-up release — 2026-12-03
+
+PR #4 (https://github.com/sstefanczuk/timesheet-assistant/pull/4) passed its required build and was merged as `370c4d906f55c8a7f6c182bd5f94987334a7237b`. The resulting main run https://github.com/sstefanczuk/timesheet-assistant/actions/runs/47125177432 completed build and release successfully. Published prerelease https://github.com/sstefanczuk/timesheet-assistant/releases/tag/v0.1.0-preview.40 has a tag and release notes pointing to that commit, a ZIP and SHA-256 sidecar; GitHub reports the ZIP digest as `9a2a34ffe04841234b7ccff240eda93bc8ad8f1a44937af9645eebd155913b92`, matching the digest stated in the notes. Its notes now correctly describe completed-day summaries and distinguish direct integrations.
+
+This change did not run local desktop UI scenarios; prior feature-specific evidence remains in the relevant change records. Hosted UI acceptance is still deferred to F-01. The fixture repository cleanup limitation recorded above remains pending confirmation.
