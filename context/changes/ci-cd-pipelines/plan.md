@@ -167,19 +167,19 @@ Inspect existing branch rules, required check names and release variable before 
 
 #### Automated
 
-- [x] 2.1 GitHub settings inspection reports the effective main protection and required check, or records the specific access or capability blocker.
+- [x] 2.1 GitHub settings inspection reports the effective main protection and required check, or records the specific access or capability blocker. — 4e12c2a
 
 #### Manual
 
-- [x] 2.2 Contributor instructions match the configured enforcement and distinguish local UI acceptance from deferred hosted UI testing.
+- [x] 2.2 Contributor instructions match the configured enforcement and distinguish local UI acceptance from deferred hosted UI testing. — 4e12c2a
 
 ### Phase 3: End-to-end verification
 
 #### Automated
 
-- [ ] 3.1 An actual PR run reports successful Release build and UnitTests, and its required check is associated with the PR.
-- [ ] 3.2 An actual merged PR produces a published prerelease whose tag, package metadata and tested main SHA agree and whose ZIP checksum matches its sidecar.
-- [ ] 3.3 Negative event tests show no release for an unmerged PR, direct push and manual dispatch, and a failed build or failed eligibility check cannot publish.
+- [x] 3.1 An actual PR run reports successful Release build and UnitTests, and its required check is associated with the PR.
+- [x] 3.2 An actual merged PR produces a published prerelease whose tag, package metadata and tested main SHA agree and whose ZIP checksum matches its sidecar.
+- [x] 3.3 Negative event tests show no release for an unmerged PR, direct push and manual dispatch, and a failed build or failed eligibility check cannot publish.
 
 #### Manual
 
