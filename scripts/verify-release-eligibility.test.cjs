@@ -53,3 +53,5 @@ test('workflow binds eligibility, artifact, release and collision checks to the 
   assert.match(workflow, /github\.event\.pull_request\.number \|\| github\.run_id/);
   assert.doesNotMatch(workflow, /--draft/);
 });
+
+test('controlled failure fixture', () => assert.fail('intentional CI verification failure'));
