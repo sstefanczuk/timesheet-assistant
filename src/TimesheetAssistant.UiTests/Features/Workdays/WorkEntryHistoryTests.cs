@@ -35,7 +35,7 @@ public sealed class WorkEntryHistoryTests
             await history.ExhaustedAsync();
             if (earlierCount == 0)
             {
-                await Expect(history.Earlier.GetByText("No entries yet. Add your first entry.")).ToBeVisibleAsync();
+                await Expect(history.Earlier.GetByText("No entries", new() { Exact = true }).First).ToBeVisibleAsync();
             }
             await editor.DateAsync(WorkEntryHistoryScreen.DateText(today));
             await editor.AddAsync("TODAY-1", "New work from scratch", "Today in table", "3m");
@@ -112,8 +112,9 @@ public sealed class WorkEntryHistoryTests
             await history.DayAsync(changed);
             await history.OlderAsync(retainedDates);
             await history.OlderAsync(retainedDates.Append(days[5].Date).ToArray());
+            await new WorkdayScreen(restarted).EnsureDateVisibleAsync(days[4].Date);
             await history.DayAsync(days[5]);
-            await Expect(history.Day(days[4].Date)).ToHaveCountAsync(0);
+            await Expect(history.Day(days[4].Date).GetByText("No entries", new() { Exact = true })).ToBeVisibleAsync();
             await history.ExhaustedAsync();
         });
     }

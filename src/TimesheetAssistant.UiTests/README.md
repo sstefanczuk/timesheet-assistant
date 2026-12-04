@@ -6,11 +6,9 @@ project reference, web server or separate Chromium installation is needed.
 Missing configuration or EXE fails rather than skips the suite.
 
 From the repository root, build Release, run pure UnitTests and package sequentially.
-Do not overlap a build with publishing. Use fresh version/build numbers and retain
-the accepted S-01 `artifacts/publish-0.1.0-preview.111402/TimesheetAssistant.exe`
-(source `5622cbd00bd258b509353493eac5c57356708c4a`) for compatibility verification.
-Set both absolute EXE paths only for the desktop runner and restore the caller's
-environment afterward. Replace the new-version/build placeholders before running:
+Do not overlap a build with publishing. Use fresh version/build numbers. Set the
+absolute EXE path only for the desktop runner and restore the caller's environment
+afterward. Replace the new-version/build placeholders before running:
 
 ```powershell
 dotnet build TimesheetAssistant.sln -c Release
@@ -20,16 +18,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Pure verification failed.' }
 ./scripts/Package-Windows.ps1 -Version '0.1.0-preview.<new-number>' -BuildNumber <new-build-number> -Commit (git rev-parse HEAD)
 
 $previous = $env:TIMESHEET_ASSISTANT_TEST_APP
-$previousBaseline = $env:TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP
 try {
     $env:TIMESHEET_ASSISTANT_TEST_APP = Join-Path (Get-Location) 'artifacts/publish-<version>/TimesheetAssistant.exe'
-    $env:TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP = Join-Path (Get-Location) 'artifacts/publish-0.1.0-preview.111402/TimesheetAssistant.exe'
     dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj -c Release --logger trx
     if ($LASTEXITCODE -ne 0) { throw 'Desktop verification failed.' }
 }
 finally {
     $env:TIMESHEET_ASSISTANT_TEST_APP = $previous
-    $env:TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP = $previousBaseline
 }
 ```
 
@@ -101,23 +96,16 @@ independent identity and contents after restart, and a storage read failure that
 must not open the form or create a partial entry. Keyboard and light/dark theme
 acceptance remains a manual check on the published package.
 
-`WorkEntryHistoryUpgradeTests` launch the configured prior EXE and create all
-baseline entries through its legacy UI, capture their exact IDs/order, completely
-dispose its owned process job, then launch the new package against the same
-scenario-owned data. They verify every complete history group, further paging,
-new writes and another restart. A missing, relative or nonexistent
-`TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP` fails this dedicated test; it never skips
-compatibility verification. The variable is read by the runner only and does not
-select an ordinary application data directory. The existing copied-application
-scenario remains the separate folder-independence check; copying the new binaries
-does not count as old-to-new compatibility.
+`WorkEntryHistoryUpgradeTests` prepare a scenario-owned version 1 database and
+verify that the application refuses to open it without changing its bytes. After
+the test moves that file aside, a new launch creates an empty version 2 database.
+There is no version 1 data migration; the prior executable is not required by
+this test. The copied-application scenario remains a separate folder-independence
+check.
 
-Upgrade sessions retain synthetic `upgrade-before.png` and `upgrade-after.png`
-screenshots in their normal per-launch artifact directories for author review.
-Logs identify the baseline version/source and successful counts. Record the new
-package/source provenance, actual TRX counts, cleanup results and author acceptance
-in `context/changes/browse-entry-history/verification.md`. Successful local runs
-do not establish desktop CI or clean-device acceptance.
+Record package/source provenance, actual TRX counts, cleanup results and author
+acceptance with the current change. Successful local runs do not establish desktop
+CI or clean-device acceptance.
 
 Date selection waits for the rendered snapshot's `data-work-date` and idle
 `aria-busy` state, not just the browser input's echoed value. Successful saves
