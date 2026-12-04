@@ -18,7 +18,8 @@
 </div>
 <section aria-label="Entries" aria-busy="@(_busy ? "true" : "false")"
          data-local-today="@(HistoryService.Snapshot is { } snapshot ? DateText(snapshot.LocalToday) : null)"
-         data-oldest-boundary="@(HistoryService.Snapshot?.OldestLoadedBoundary is { } boundary ? DateText(boundary) : null)">
+         data-oldest-boundary="@(HistoryService.Snapshot?.OldestLoadedBoundary is { } boundary ? DateText(boundary) : null)"
+         data-history-has-older="@(HistoryService.Snapshot?.HasOlder == true ? "true" : "false")">
     @if (_busy) { <p role="status">Loading entries…</p> }
     @if (_historyError is not null)
     {
@@ -76,7 +77,7 @@
                 </table>
             </div>
         }
-        @if (history.HasOlder) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="LoadOlderAsync">Load more...</button> }
+        @if (history.HasOlder || _outstandingHasOlder) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="LoadOlderAsync">Load more...</button> }
         else { <p>All earlier days loaded.</p> }
     }
 </section>
@@ -194,7 +195,10 @@
     private string? _summaryError;
     private string? _copyStatus;
     private SummaryTab _activeSummaryTab = SummaryTab.Jira;
+    private DateOnly? _outstandingStartDate;
+    private bool _outstandingHasOlder;
     private DotNetObjectReference<WorkdayPage>? _reference;
+    private const int OutstandingPageLengthDays = 7;
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
     private string DeleteMessage => $"Delete {_delete?.JiraId} ({DurationParser.Format(_delete?.DurationMinutes ?? 0)})? This cannot be undone.";
 
@@ -505,16 +509,14 @@
             {
                 try
                 {
-                    var state = await OutstandingStore.ReadStateAsync(OutstandingDays.InitialStart(history.LocalToday));
-                    var dates = OutstandingDays.Find(state, history.LocalToday);
-                    var entriesByDate = state.StartDate < history.LocalToday
-                        ? (await EntryStore.ReadHistoryRangeAsync(state.StartDate, history.LocalToday)).Days.ToDictionary(day => day.Date)
-                        : new Dictionary<DateOnly, WorkdaySnapshot>();
-                    var days = dates.Select(date => entriesByDate.GetValueOrDefault(date)
-                        ?? new WorkdaySnapshot(date, Array.Empty<WorkEntry>())).ToArray();
-
-                    _outstandingDates = dates.ToHashSet();
-                    _outstandingDays = days;
+                    if (older)
+                    {
+                        await LoadOlderOutstandingDaysAsync(history.LocalToday);
+                    }
+                    else
+                    {
+                        await RefreshOutstandingDaysAsync(history.LocalToday);
+                    }
                 }
                 catch (WorkEntryStoreException)
                 {
@@ -526,6 +528,54 @@
         {
             _busy = false;
         }
+    }
+
+    private async Task RefreshOutstandingDaysAsync(DateOnly today)
+    {
+        var state = await OutstandingStore.ReadStateAsync(OutstandingDays.InitialStart(today));
+        var recentStart = today.AddDays(-OutstandingPageLengthDays);
+        var start = state.StartDate > recentStart ? state.StartDate : recentStart;
+
+        await ReadOutstandingRangeAsync(state, start, today, replace: true);
+    }
+
+    private async Task LoadOlderOutstandingDaysAsync(DateOnly today)
+    {
+        if (_outstandingStartDate is not { } currentStart || !_outstandingHasOlder)
+        {
+            return;
+        }
+
+        var state = await OutstandingStore.ReadStateAsync(OutstandingDays.InitialStart(today));
+        var previousStart = currentStart.AddDays(-OutstandingPageLengthDays);
+        if (previousStart < state.StartDate)
+        {
+            previousStart = state.StartDate;
+        }
+
+        await ReadOutstandingRangeAsync(state, previousStart, currentStart, replace: false);
+    }
+
+    private async Task ReadOutstandingRangeAsync(OutstandingDaysState state, DateOnly start, DateOnly before,
+        bool replace)
+    {
+        if (start >= before)
+        {
+            _outstandingHasOlder = state.StartDate < (_outstandingStartDate ?? start);
+
+            return;
+        }
+
+        var dates = OutstandingDays.Find(new OutstandingDaysState(start), before);
+        var entriesByDate = (await EntryStore.ReadHistoryRangeAsync(start, before)).Days.ToDictionary(day => day.Date);
+        var days = dates.Select(date => entriesByDate.GetValueOrDefault(date)
+            ?? new WorkdaySnapshot(date, Array.Empty<WorkEntry>())).ToArray();
+
+        _outstandingDates = replace ? dates.ToHashSet() : _outstandingDates.Concat(dates).ToHashSet();
+        _outstandingDays = (replace ? days : _outstandingDays.Concat(days))
+            .OrderByDescending(day => day.Date).ToArray();
+        _outstandingStartDate = start;
+        _outstandingHasOlder = state.StartDate < start;
     }
 
     private string? FieldError(string field) => _errors is not null && _errors.TryGetValue(field, out var error) ? error : null;

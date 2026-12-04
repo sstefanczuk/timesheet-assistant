@@ -10,7 +10,7 @@ Tabela grupuje zapisane wpisy według dni i pokazuje zieloną ikonę przy sumie 
 
 ## Desired End State
 
-- Tabela pokazuje nierozliczone dni robocze od poniedziałku poprzedniego tygodnia do wczoraj oraz starsze dni objęte śledzeniem. Dzisiejszy dzień pozostaje dniem w toku.
+- Tabela domyślnie pokazuje nierozliczone dni robocze z ostatnich 7 dni kalendarzowych do wczoraj; starsze dni objęte śledzeniem można wczytywać porcjami. Dzisiejszy dzień pozostaje dniem w toku.
 - Pusty dzień ma standardowy wiersz podsumowania i jeden wiersz informacyjny „No entries”. Dni z wpisami zachowują obecny układ i ikony sumy.
 - Przy zaległym dniu ikona plusa otwiera istniejący formularz **Add entry** z wybraną datą; przycisk stoi bezpośrednio przed **Summaries**.
 - Samo osiągnięcie 7 h 12 min nie oznacza przeniesienia do systemów ani nie usuwa dnia z zaległości.
@@ -95,7 +95,7 @@ Testy jednostkowe korzystają z kontrolowanej daty i fikcyjnego magazynu. Testy 
 
 ## Performance Considerations
 
-Widok musi zachować możliwość przejrzenia starszych zaległości nawet wtedy, gdy obejmują wiele tygodni; obsługa historii wpisów nie może ich usuwać.
+Widok musi zachować możliwość przejrzenia starszych zaległości nawet wtedy, gdy obejmują wiele tygodni; obsługa historii wpisów nie może ich usuwać. Początkowo wczytuje ostatnie 7 dni kalendarzowych, a starsze zakresy wczytuje na żądanie, po 7 dni.
 
 ## Migration Notes
 

@@ -22,13 +22,49 @@ public sealed class OutstandingDaysTests
             var between = earlier.AddDays(1);
             await editor.DateAsync(earlier.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             await editor.AddAsync("S03-OLD", "Earlier", "", "1h");
+            await editor.EnsureDateVisibleAsync(between);
             var empty = application.Page.Locator($"tbody[data-work-date='{between:yyyy-MM-dd}']");
             await Expect(empty.GetByText("No entries", new() { Exact = true })).ToBeVisibleAsync();
             await application.DisposeAsync();
             var restarted = await scenario.LaunchAsync();
-            await new WorkdayScreen(restarted).ReadyAsync();
+            var restartedEditor = new WorkdayScreen(restarted);
+            await restartedEditor.ReadyAsync();
+            empty = restarted.Page.Locator($"tbody[data-work-date='{between:yyyy-MM-dd}']");
+            await Expect(empty).ToHaveCountAsync(0);
+            await restartedEditor.EnsureDateVisibleAsync(between);
             empty = restarted.Page.Locator($"tbody[data-work-date='{between:yyyy-MM-dd}']");
             await Expect(empty.GetByText("No entries", new() { Exact = true })).ToBeVisibleAsync();
+        });
+    }
+
+    [Fact]
+    public async Task Initial_load_shows_recent_week_and_load_more_reveals_older_outstanding_days()
+    {
+        var scenario = new DesktopScenario();
+        await scenario.RunAsync(async () =>
+        {
+            var application = await scenario.LaunchAsync();
+            var editor = new WorkdayScreen(application);
+            await editor.ReadyAsync();
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            var olderEntryDate = monday.AddDays(-7);
+            var olderEmptyDate = olderEntryDate.AddDays(1);
+            await editor.DateAsync(olderEntryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            await editor.AddAsync("S03-PAGE", "Older page", "", "1h");
+            await application.DisposeAsync();
+
+            var restarted = await scenario.LaunchAsync();
+            var recentEditor = new WorkdayScreen(restarted);
+            await recentEditor.ReadyAsync();
+            var oldDay = restarted.Page.Locator($"tbody[data-work-date='{olderEmptyDate:yyyy-MM-dd}']");
+            await Expect(oldDay).ToHaveCountAsync(0);
+            await restarted.Page.GetByRole(AriaRole.Button, new() { Name = "Load more...", Exact = true }).ClickAsync();
+            await Expect(restarted.Page.GetByRole(AriaRole.Region, new() { Name = "Entries", Exact = true }))
+                .ToHaveAttributeAsync("aria-busy", "false", new() { Timeout = application.UiTimeoutMilliseconds });
+            await Expect(oldDay.GetByText("No entries", new() { Exact = true })).ToBeVisibleAsync();
+            await Expect(restarted.Page.Locator($"tbody[data-work-date='{olderEntryDate:yyyy-MM-dd}']")
+                .GetByText("S03-PAGE", new() { Exact = true })).ToBeVisibleAsync();
         });
     }
 

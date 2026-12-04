@@ -98,8 +98,7 @@ internal sealed class WorkEntryHistoryScreen(DesktopAppFixture application)
 
     public async Task ExhaustedAsync()
     {
-        await Expect(Button("Load more...")).ToHaveCountAsync(0);
-        await Expect(Earlier.GetByText("All earlier days loaded.", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(Earlier).ToHaveAttributeAsync("data-history-has-older", "false");
     }
 
     public async Task EditAsync(HistoryTestDay day, int entryIndex)
