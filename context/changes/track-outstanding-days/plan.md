@@ -117,12 +117,12 @@ Starej bazy nie należy nadpisywać ani kasować automatycznie. Przed lokalnym t
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe obejmują dni robocze, weekend, poniedziałkową zmianę tygodnia, utrzymanie starszych zaległości oraz brak dzisiejszego dnia na liście zaległości. Test desktopowy sprawdza cofnięcie trwałej granicy po dodaniu starszego wpisu i restart.
-- [x] 1.2 Testy sprawdzają, że pełny dzień pozostaje widoczny jako zaległy.
-- [x] 1.3 `dotnet build TimesheetAssistant.sln` i testy projektu `src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj` przechodzą.
-- [x] 1.4 Po publikacji testy rzeczywistej aplikacji z projektu `src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj` przechodzą na odizolowanych danych. Obejmują pusty dzień, dodanie wpisu, restart, starsze zaległości, odmowę otwarcia starej bazy bez jej usunięcia oraz utworzenie pustej bazy v2 po ręcznym przeniesieniu starej.
+- [x] 1.1 Testy jednostkowe obejmują dni robocze, weekend, poniedziałkową zmianę tygodnia, utrzymanie starszych zaległości oraz brak dzisiejszego dnia na liście zaległości. Test desktopowy sprawdza cofnięcie trwałej granicy po dodaniu starszego wpisu i restart. — c6921a7
+- [x] 1.2 Testy sprawdzają, że pełny dzień pozostaje widoczny jako zaległy. — c6921a7
+- [x] 1.3 `dotnet build TimesheetAssistant.sln` i testy projektu `src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj` przechodzą. — c6921a7
+- [x] 1.4 Po publikacji testy rzeczywistej aplikacji z projektu `src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj` przechodzą na odizolowanych danych. Obejmują pusty dzień, dodanie wpisu, restart, starsze zaległości, odmowę otwarcia starej bazy bez jej usunięcia oraz utworzenie pustej bazy v2 po ręcznym przeniesieniu starej. — c6921a7
 
 #### Manual
 
-- [x] 1.5 Autor sprawdza w opublikowanej aplikacji czytelność pustego dnia, otwieranie formularza z właściwą datą oraz tabelę w obu motywach i przy użyciu klawiatury.
-- [x] 1.6 Wyniki testów i decyzja autora o odbiorze zostają zapisane przy zmianie; lokalny sukces nie jest traktowany jako ukończenie F-01.
+- [x] 1.5 Autor sprawdza w opublikowanej aplikacji czytelność pustego dnia, otwieranie formularza z właściwą datą oraz tabelę w obu motywach i przy użyciu klawiatury. — c6921a7
+- [x] 1.6 Wyniki testów i decyzja autora o odbiorze zostają zapisane przy zmianie; lokalny sukces nie jest traktowany jako ukończenie F-01. — c6921a7
