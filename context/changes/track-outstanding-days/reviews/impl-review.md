@@ -5,19 +5,19 @@
 - **Scope**: Phase 1 of 1 / Full plan
 - **Reviewed phases**: 1
 - **Date**: 2026-12-04
-- **Verdict**: NEEDS ATTENTION
-- **Findings**: 0 critical, 2 warnings, 1 observation
+- **Verdict**: APPROVED
+- **Findings**: 0 critical, 0 warnings, 0 observations (3 findings resolved)
 
 ## Verdicts
 
 | Dimension | Verdict |
 |-----------|---------|
-| Plan Adherence | WARNING |
+| Plan Adherence | PASS |
 | Scope Discipline | PASS |
-| Safety & Quality | WARNING |
+| Safety & Quality | PASS |
 | Architecture | PASS |
 | Pattern Consistency | PASS |
-| Success Criteria | WARNING |
+| Success Criteria | PASS |
 
 ## Findings
 
@@ -43,7 +43,7 @@
 - **Location**: `context/changes/track-outstanding-days/verification.md:26`
 - **Detail**: Progress marks manual criterion 1.5 complete, which requires checking the empty-day presentation, selected form date, both themes, and keyboard navigation. The verification record only says the author confirmed that the visible app changes look good; it does not explicitly record the theme and keyboard checks.
 - **Fix**: Record whether both themes and keyboard navigation were checked; if not, leave criterion 1.5 pending until those checks are completed.
-- **Decision**: PENDING
+- **Decision**: FIXED — the author confirmed all manual acceptance checks.
 
 ### F3 — Failed-operation boundary behavior lacks a direct regression test
 
@@ -53,7 +53,7 @@
 - **Location**: `src/TimesheetAssistant/Features/Workdays/SqliteWorkEntryStore.cs:234`
 - **Detail**: Add/update/delete write the tracking boundary in the same SQLite transaction as the entry change, and update/delete only adjust it when a matching row exists. This is consistent with the plan. The test suite does not directly assert that a failed write or a missing entry leaves the boundary unchanged, so this rollback guarantee currently relies on transaction behavior rather than a regression test.
 - **Fix**: Add a focused storage scenario that induces an unsuccessful or missing-entry operation and asserts that the persisted tracking start is unchanged.
-- **Decision**: PENDING
+- **Decision**: FIXED — added a desktop regression test for a stale-row delete; the focused test passed.
 
 ## Automated Criteria
 
@@ -68,3 +68,5 @@
 - No Jira/MyWork status, prior-settlement control, unrelated endpoint, or extra UI table was introduced.
 - No critical security or data-loss issue was found. Existing SQL values are parameterized, and entry/boundary writes share a transaction.
 - The user confirmed the visible app changes look good. Desktop CI remains deferred under F-01.
+
+- Review follow-up: full suite ran 31/33 successfully; two scenarios hit WebView2 startup timeouts without assertion failures. Both timed-out scenarios passed when rerun together in isolation (2/2). TRX: `artifacts/desktop-ui/sstefanczuk_SSTEFANCZUK-HPR_2026-12-04_20_59_23_net10.0.trx`.

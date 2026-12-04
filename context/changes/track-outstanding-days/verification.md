@@ -24,3 +24,10 @@ The author rejected the “Mark previously settled” workflow. The implementati
 - Published the reviewed source as `artifacts/publish-s03-final/TimesheetAssistant.exe` with `dotnet publish` for `net10.0-windows10.0.19041.0` / `win-x64`.
 - `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj --configuration Release --no-build --logger trx` against that executable: 31 passed, 0 failed; TRX `artifacts/desktop-ui/sstefanczuk_SSTEFANCZUK-HPR_2026-12-04_14_24_24_net10.0.trx`.
 - Author reviewed the running app after the final plus-button alignment and separator changes and confirmed the visible changes look good. This is local author acceptance; the deferred F-01 desktop CI gate remains open.
+
+## Review follow-up — 2026-12-04
+
+- Author confirmed checking the empty-day row and add-entry flow, both light and dark themes, and keyboard navigation. Manual criterion 1.5 is evidenced and complete.
+- Added `Missing_delete_does_not_move_the_persisted_tracking_boundary` to the real desktop UI suite. It passed against `artifacts/publish-0.1.0-preview.120406/TimesheetAssistant.exe`; the scenario deletes a stale UI row after the database row has already disappeared and verifies the persisted tracking start remains unchanged.
+
+- **Full-suite note**: The 33-test run completed 31 passed / 2 failed due to WebView2 startup timeouts, with no assertion failures. Both timeout scenarios passed on isolated rerun (2/2); TRX: `artifacts/desktop-ui/sstefanczuk_SSTEFANCZUK-HPR_2026-12-04_20_59_23_net10.0.trx`.
