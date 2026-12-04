@@ -47,7 +47,7 @@ test('workflow binds eligibility, artifact, release and collision checks to the 
   assert.match(workflow, /if: github\.event_name == 'push'\s+env:[\s\S]*?node scripts\/verify-release-eligibility\.cjs/);
   assert.match(workflow, /-Commit \$env:GITHUB_SHA/);
   assert.match(workflow, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
-  assert.match(workflow, /needs: build/);
+  assert.match(workflow, /needs: \[build, full-build\]/);
   assert.match(workflow, /"sha=\$env:GITHUB_SHA"/);
   assert.match(workflow, /if \(\$LASTEXITCODE -ne 0\) \{ throw 'Tag creation failed/);
   assert.match(workflow, /github\.event\.pull_request\.number \|\| github\.run_id/);
