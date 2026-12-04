@@ -4,7 +4,7 @@ using TimesheetAssistant.Core.Features.Workdays;
 
 namespace TimesheetAssistant.Features.Workdays;
 
-public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
+public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStore, IDisposable
 {
     private const int BusyTimeoutSeconds = 5;
     private const string Columns = "entry_id, work_date, jira_id, title, description, duration_minutes, creation_order";
@@ -37,7 +37,15 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
             using var version = existing.CreateCommand();
             version.CommandText = "PRAGMA user_version;";
 
-            if (Convert.ToInt64(version.ExecuteScalar(), CultureInfo.InvariantCulture) != 1)
+            var schemaVersion = Convert.ToInt64(version.ExecuteScalar(), CultureInfo.InvariantCulture);
+
+            if (schemaVersion == 1)
+            {
+                throw new StorageInitializationException(
+                    "This database is from a previous version. Your data has not been changed. To start over, close the application, move or delete timesheet.db from the data directory, and restart the application.");
+            }
+
+            if (schemaVersion != 2)
             {
                 throw new StorageInitializationException(
                     "This database version is not supported. Your data has not been replaced. Use a compatible application version.");
@@ -54,6 +62,9 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
             using var schema = existing.CreateCommand();
             schema.CommandText = $"SELECT {Columns} FROM work_entries LIMIT 0;";
             using var reader = schema.ExecuteReader();
+            using var stateSchema = existing.CreateCommand();
+            stateSchema.CommandText = "SELECT outstanding_tracking.start_date FROM outstanding_tracking LIMIT 0;";
+            using var stateReader = stateSchema.ExecuteReader();
             using var writable = OpenConnection();
 
             return;
@@ -74,10 +85,38 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
                 duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 1 AND 1440)
             ) STRICT;
             CREATE INDEX work_entries_date_order ON work_entries(work_date, creation_order);
-            PRAGMA user_version = 1;
+            CREATE TABLE outstanding_tracking (id INTEGER PRIMARY KEY CHECK(id = 1), start_date TEXT NOT NULL) STRICT;
+            PRAGMA user_version = 2;
             """;
         command.ExecuteNonQuery();
         transaction.Commit();
+    }
+
+    public Task<OutstandingDaysState> ReadStateAsync(DateOnly initialStart, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            using var initialize = connection.CreateCommand();
+            initialize.Transaction = transaction;
+            initialize.CommandText = "INSERT OR IGNORE INTO outstanding_tracking(id, start_date) SELECT 1, MIN($start, COALESCE(MIN(work_date), $start)) FROM work_entries;";
+            initialize.Parameters.AddWithValue("$start", FormatDate(initialStart));
+            initialize.ExecuteNonQuery();
+            using var read = connection.CreateCommand();
+            read.Transaction = transaction;
+            read.CommandText = "SELECT start_date FROM outstanding_tracking WHERE id = 1;";
+            var start = DateOnly.ParseExact((string)read.ExecuteScalar()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            transaction.Commit();
+
+            return new OutstandingDaysState(start);
+        }, cancellationToken);
+
+    private static void EntryChanged(SqliteConnection connection, SqliteTransaction transaction, DateOnly date)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE outstanding_tracking SET start_date = MIN(start_date, $date) WHERE id = 1;";
+        command.Parameters.AddWithValue("$date", FormatDate(date));
+        command.ExecuteNonQuery();
     }
 
     public Task<IReadOnlyList<WorkEntry>> ReadAsync(DateOnly date, CancellationToken cancellationToken = default) =>
@@ -217,6 +256,7 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
                 entry = ReadEntry(reader);
             }
 
+            EntryChanged(connection, transaction, date);
             transaction.Commit();
 
             return entry;
@@ -248,6 +288,11 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
                 }
             }
 
+            if (entry is not null)
+            {
+                EntryChanged(connection, transaction, date);
+            }
+
             transaction.Commit();
 
             return entry;
@@ -267,6 +312,11 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IDisposable
             if (affected is not (0 or 1))
             {
                 throw new WorkEntryStoreException("The entry could not be deleted safely.");
+            }
+
+            if (affected == 1)
+            {
+                EntryChanged(connection, transaction, date);
             }
 
             transaction.Commit();

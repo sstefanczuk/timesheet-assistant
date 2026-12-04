@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject WorkdayService Service
 @inject WorkEntryHistoryService HistoryService
+@inject IWorkEntryStore EntryStore
+@inject IOutstandingDaysStore OutstandingStore
 @inject EntryDraft Draft
 @inject TimesheetAssistant.Components.Layout.GlobalStatus GlobalStatus
 @inject IJSRuntime JS
@@ -25,7 +27,9 @@
     }
     @if (HistoryService.Snapshot is { } history)
     {
-        var days = history.Days.Prepend(history.Today).Where(day => day.Entries.Count > 0).OrderByDescending(day => day.Date).ToArray();
+        var days = history.Days.Prepend(history.Today).Concat(_outstandingDays)
+            .GroupBy(day => day.Date).Select(group => group.OrderByDescending(day => day.Entries.Count).First())
+            .Where(day => day.Entries.Count > 0 || _outstandingDates.Contains(day.Date)).OrderByDescending(day => day.Date).ToArray();
         @if (days.Length == 0) { <p>No entries yet. Add your first entry.</p> }
         else
         {
@@ -36,7 +40,7 @@
                     {
                         var statusClass = day.Totals.RemainingMinutes == 0 && day.Totals.ExcessMinutes == 0 ? "success" : "warning";
                         var statusIcon = statusClass == "success" ? "✓" : "⚠";
-                        <tbody data-work-date="@DateText(day.Date)">
+                        <tbody data-work-date="@DateText(day.Date)" data-history-loaded="@(history.Days.Any(item => item.Date == day.Date) ? "true" : "false")">
                             <tr class="day-summary">
                                 <th scope="rowgroup" colspan="6">
                                     <div class="day-summary-content">
@@ -45,6 +49,10 @@
                                         <span class="day-total">· Total: @DurationParser.Format(day.Totals.TotalMinutes)</span>
                                         <span class="day-balance">· @(day.Totals.ExcessMinutes > 0 ? $"Excess: {DurationParser.Format(day.Totals.ExcessMinutes)}" : $"Remaining: {DurationParser.Format(day.Totals.RemainingMinutes)}")</span>
                                         <span class="summary-separator" aria-hidden="true">·</span>
+                                        @if (_outstandingDates.Contains(day.Date))
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-primary add-entry-button" aria-label="Add entry for @DisplayDate(day.Date)" title="Add entry for @DisplayDate(day.Date)" disabled="@_busy" @onclick="() => OpenAddForDate(day.Date)"><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" /></svg></button>
+                                        }
                                         <span class="summary-button-wrap" tabindex="0" title="@(day.Totals.TotalMinutes != WorkdayTotals.TargetMinutes ? $"Summaries are locked: total is {DurationParser.Format(day.Totals.TotalMinutes)}; it must be exactly 7h 12m." : null)">
                                             <button type="button" class="btn btn-sm btn-outline-primary summary-button @(day.Totals.TotalMinutes == WorkdayTotals.TargetMinutes ? "" : "summary-button-disabled")" aria-label="Summaries for @DisplayDate(day.Date)" aria-disabled="@(_busy || day.Totals.TotalMinutes != WorkdayTotals.TargetMinutes)"
                                                     @onclick="() => OpenSummaryAsync(day.Date)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2zM5 6h6M5 8h4M5 10h2" /></svg></button>
@@ -52,6 +60,10 @@
                                     </div>
                                 </th>
                             </tr>
+                            @if (day.Entries.Count == 0)
+                            {
+                                <tr><td colspan="6">No entries</td></tr>
+                            }
                             @foreach (var entry in day.Entries.OrderBy(entry => entry.CreationOrder))
                             {
                                 <tr @key="entry.Id" data-entry-id="@entry.Id">
@@ -162,6 +174,8 @@
     private bool _busy;
     private bool _retryOlder;
     private string? _historyError;
+    private IReadOnlyList<WorkdaySnapshot> _outstandingDays = [];
+    private HashSet<DateOnly> _outstandingDates = [];
     private string? _error;
     private IReadOnlyDictionary<string, string>? _errors;
     private EntryDraft _form = new();
@@ -218,6 +232,14 @@
         OpenDialog();
     }
 
+    private void OpenAddForDate(DateOnly date)
+    {
+        _editing = null;
+        _duplicating = false;
+        _form = new EntryDraft { Date = DateText(date) };
+        OpenDialog();
+    }
+
     private void OpenEdit(WorkEntry entry)
     {
         _editing = entry;
@@ -268,7 +290,7 @@
     private async Task OpenSummaryAsync(DateOnly date)
     {
         if (_busy || _summaryDialogOpen || HistoryService.Snapshot is not { } history
-            || !history.Days.Prepend(history.Today).Any(day => day.Date == date
+            || !history.Days.Prepend(history.Today).Concat(_outstandingDays).Any(day => day.Date == date
                 && day.Totals.TotalMinutes == WorkdayTotals.TargetMinutes))
         {
             return;
@@ -479,6 +501,26 @@
         {
             var result = older ? await HistoryService.LoadOlderAsync() : await HistoryService.RefreshAsync();
             _historyError = result.IsSuccess ? null : HistoryService.Snapshot is null ? "Could not load entries. Check local storage access and retry." : "History could not be refreshed. Previously loaded entries have been kept. Retry when storage is available.";
+            if (result.IsSuccess && HistoryService.Snapshot is { } history)
+            {
+                try
+                {
+                    var state = await OutstandingStore.ReadStateAsync(OutstandingDays.InitialStart(history.LocalToday));
+                    var dates = OutstandingDays.Find(state, history.LocalToday);
+                    var entriesByDate = state.StartDate < history.LocalToday
+                        ? (await EntryStore.ReadHistoryRangeAsync(state.StartDate, history.LocalToday)).Days.ToDictionary(day => day.Date)
+                        : new Dictionary<DateOnly, WorkdaySnapshot>();
+                    var days = dates.Select(date => entriesByDate.GetValueOrDefault(date)
+                        ?? new WorkdaySnapshot(date, Array.Empty<WorkEntry>())).ToArray();
+
+                    _outstandingDates = dates.ToHashSet();
+                    _outstandingDays = days;
+                }
+                catch (WorkEntryStoreException)
+                {
+                    _historyError = "Outstanding days could not be refreshed. Check local storage access and retry.";
+                }
+            }
         }
         finally
         {

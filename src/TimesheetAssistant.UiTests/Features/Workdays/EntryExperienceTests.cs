@@ -45,7 +45,7 @@ public sealed class EntryExperienceTests
             launch = await scenario.LaunchAsync();
             page = launch.Page;
             var rows = page.Locator("tr[data-entry-id]");
-            await Expect(rows).ToHaveCountAsync(4);
+            await Expect(rows).ToHaveCountAsync(5);
             await Expect(rows.Nth(0)).ToContainTextAsync("ENTRY-VERY-LONG-IDENTIFIER-0");
             await Expect(page.Locator("tbody").First).ToContainTextAsync("Remaining: 6h 12m");
             await Expect(page.Locator("tbody").First.Locator(".status-warning")).ToHaveCountAsync(1);

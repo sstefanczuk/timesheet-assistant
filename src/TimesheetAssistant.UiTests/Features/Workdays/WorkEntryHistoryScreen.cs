@@ -10,7 +10,7 @@ internal sealed class WorkEntryHistoryScreen(DesktopAppFixture application)
 
     public ILocator Today => Earlier.Locator($"tbody[data-work-date=\u0027{DateText(DateOnly.FromDateTime(DateTime.Now))}\u0027]");
 
-    public ILocator Groups => Earlier.Locator($"tbody[data-work-date]:not([data-work-date=\u0027{DateText(DateOnly.FromDateTime(DateTime.Now))}\u0027])");
+    public ILocator Groups => Earlier.Locator($"tbody[data-work-date][data-history-loaded='true']:not([data-work-date=\u0027{DateText(DateOnly.FromDateTime(DateTime.Now))}\u0027])");
 
     public ILocator Button(string name) => Earlier.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
 
@@ -162,6 +162,7 @@ internal static class HistoryTestData
                 await editor.AddAsync(entry[0], entry[1], entry[2], entry[3]);
             }
 
+            await Expect(editor.Rows).ToHaveCountAsync(entries.Length);
             var ids = await editor.Rows.EvaluateAllAsync<string[]>("rows => rows.map(row => row.dataset.entryId)");
             Assert.Equal(ids.Length, ids.Distinct().Count());
             days.Add(new HistoryTestDay(dates[index], entries, ids, Total(index)));
