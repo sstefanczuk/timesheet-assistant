@@ -4,7 +4,7 @@ using TimesheetAssistant.Core.Features.Workdays;
 
 namespace TimesheetAssistant.Features.Workdays;
 
-public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStore, IDisposable
+public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStore, ITransferStatusStore, IDisposable
 {
     private const int BusyTimeoutSeconds = 5;
     private const string Columns = "entry_id, work_date, jira_id, title, description, duration_minutes, creation_order";
@@ -45,7 +45,7 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
                     "This database is from a previous version. Your data has not been changed. To start over, close the application, move or delete timesheet.db from the data directory, and restart the application.");
             }
 
-            if (schemaVersion != 2)
+            if (schemaVersion is not (2 or 3))
             {
                 throw new StorageInitializationException(
                     "This database version is not supported. Your data has not been replaced. Use a compatible application version.");
@@ -65,7 +65,29 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             using var stateSchema = existing.CreateCommand();
             stateSchema.CommandText = "SELECT outstanding_tracking.start_date FROM outstanding_tracking LIMIT 0;";
             using var stateReader = stateSchema.ExecuteReader();
+            stateReader.Dispose();
+            reader.Dispose();
+            existing.Close();
             using var writable = OpenConnection();
+
+            if (schemaVersion == 2)
+            {
+                using var migration = writable.BeginTransaction();
+                using var migrate = writable.CreateCommand();
+                migrate.Transaction = migration;
+                migrate.CommandText = """
+                    CREATE TABLE transfer_status (work_date TEXT PRIMARY KEY NOT NULL, jira INTEGER NOT NULL CHECK(jira IN (0, 1)), mywork INTEGER NOT NULL CHECK(mywork IN (0, 1))) STRICT;
+                    PRAGMA user_version = 3;
+                    """;
+                migrate.ExecuteNonQuery();
+                migration.Commit();
+            }
+            else
+            {
+                using var transfers = writable.CreateCommand();
+                transfers.CommandText = "SELECT work_date, jira, mywork FROM transfer_status LIMIT 0;";
+                using var transferReader = transfers.ExecuteReader();
+            }
 
             return;
         }
@@ -86,7 +108,8 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             ) STRICT;
             CREATE INDEX work_entries_date_order ON work_entries(work_date, creation_order);
             CREATE TABLE outstanding_tracking (id INTEGER PRIMARY KEY CHECK(id = 1), start_date TEXT NOT NULL) STRICT;
-            PRAGMA user_version = 2;
+            CREATE TABLE transfer_status (work_date TEXT PRIMARY KEY NOT NULL, jira INTEGER NOT NULL CHECK(jira IN (0, 1)), mywork INTEGER NOT NULL CHECK(mywork IN (0, 1))) STRICT;
+            PRAGMA user_version = 3;
             """;
         command.ExecuteNonQuery();
         transaction.Commit();
@@ -117,7 +140,65 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
         command.CommandText = "UPDATE outstanding_tracking SET start_date = MIN(start_date, $date) WHERE id = 1;";
         command.Parameters.AddWithValue("$date", FormatDate(date));
         command.ExecuteNonQuery();
+        using var reset = connection.CreateCommand();
+        reset.Transaction = transaction;
+        reset.CommandText = "DELETE FROM transfer_status WHERE work_date = $date;";
+        reset.Parameters.AddWithValue("$date", FormatDate(date));
+        reset.ExecuteNonQuery();
     }
+
+    public Task<IReadOnlyDictionary<DateOnly, TransferStatus>> ReadTransfersAsync(DateOnly fromInclusive,
+        DateOnly beforeExclusive, CancellationToken cancellationToken = default) =>
+        ExecuteAsync<IReadOnlyDictionary<DateOnly, TransferStatus>>(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT work_date, jira, mywork FROM transfer_status WHERE work_date >= $from AND work_date < $before;";
+            command.Parameters.AddWithValue("$from", FormatDate(fromInclusive));
+            command.Parameters.AddWithValue("$before", FormatDate(beforeExclusive));
+            using var reader = command.ExecuteReader();
+            var result = new Dictionary<DateOnly, TransferStatus>();
+
+            while (reader.Read())
+            {
+                result.Add(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    new TransferStatus(reader.GetInt64(1) != 0, reader.GetInt64(2) != 0));
+            }
+
+            return result;
+        }, cancellationToken);
+
+    public Task<bool> SetTransferAsync(DateOnly date, TransferSystem system, bool confirmed,
+        CancellationToken cancellationToken = default) => ExecuteAsync(connection =>
+    {
+        if (system is not (TransferSystem.Jira or TransferSystem.MyWork))
+        {
+            throw new ArgumentOutOfRangeException(nameof(system));
+        }
+
+        using var transaction = connection.BeginTransaction();
+        if (confirmed)
+        {
+            using var total = connection.CreateCommand();
+            total.Transaction = transaction;
+            total.CommandText = "SELECT COALESCE(SUM(duration_minutes), 0) FROM work_entries WHERE work_date = $date;";
+            total.Parameters.AddWithValue("$date", FormatDate(date));
+            if (Convert.ToInt64(total.ExecuteScalar(), CultureInfo.InvariantCulture) != WorkdayTotals.TargetMinutes)
+            {
+                return false;
+            }
+        }
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        var column = system == TransferSystem.Jira ? "jira" : "mywork";
+        command.CommandText = $"INSERT INTO transfer_status(work_date, jira, mywork) VALUES($date, 0, 0) ON CONFLICT(work_date) DO NOTHING; UPDATE transfer_status SET {column} = $confirmed WHERE work_date = $date;";
+        command.Parameters.AddWithValue("$date", FormatDate(date));
+        command.Parameters.AddWithValue("$confirmed", confirmed ? 1 : 0);
+        command.ExecuteNonQuery();
+        transaction.Commit();
+
+        return true;
+    }, cancellationToken);
 
     public Task<IReadOnlyList<WorkEntry>> ReadAsync(DateOnly date, CancellationToken cancellationToken = default) =>
         ExecuteAsync<IReadOnlyList<WorkEntry>>(connection =>

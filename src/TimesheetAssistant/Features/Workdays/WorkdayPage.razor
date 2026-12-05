@@ -4,6 +4,7 @@
 @inject WorkEntryHistoryService HistoryService
 @inject IWorkEntryStore EntryStore
 @inject IOutstandingDaysStore OutstandingStore
+@inject ITransferStatusStore TransferStore
 @inject EntryDraft Draft
 @inject TimesheetAssistant.Components.Layout.GlobalStatus GlobalStatus
 @inject IJSRuntime JS
@@ -58,6 +59,9 @@
                                             <button type="button" class="btn btn-sm btn-outline-primary summary-button @(day.Totals.TotalMinutes == WorkdayTotals.TargetMinutes ? "" : "summary-button-disabled")" aria-label="Summaries for @DisplayDate(day.Date)" aria-disabled="@(_busy || day.Totals.TotalMinutes != WorkdayTotals.TargetMinutes)"
                                                     @onclick="() => OpenSummaryAsync(day.Date)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2zM5 6h6M5 8h4M5 10h2" /></svg></button>
                                         </span>
+                                    <span class="summary-separator" aria-hidden="true">·</span>
+                                        <TransferStatusBadge SystemName="Jira" Confirmed="@GetTransferState(day.Date).Jira" />
+                                        <TransferStatusBadge SystemName="MyWork" Confirmed="@GetTransferState(day.Date).MyWork" />
                                     </div>
                                 </th>
                             </tr>
@@ -166,8 +170,20 @@
                 </div>
             </section>
         }
+        <div class="transfer-preview" aria-live="polite">
+            @if (_activeSummaryTab == SummaryTab.Jira)
+            {
+                <TransferStatusBadge SystemName="Jira" Confirmed="@_jiraConfirmed" />
+                <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => SetTransferAsync(TransferSystem.Jira, !_jiraConfirmed)">@(_jiraConfirmed ? "Undo Jira confirmation" : "Confirm Jira transfer")</button>
+            }
+            else
+            {
+                <TransferStatusBadge SystemName="MyWork" Confirmed="@_myWorkConfirmed" />
+                <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => SetTransferAsync(TransferSystem.MyWork, !_myWorkConfirmed)">@(_myWorkConfirmed ? "Undo MyWork confirmation" : "Confirm MyWork transfer")</button>
+            }
+        </div>
         <p class="summary-copy-status" role="status" aria-live="polite">@_copyStatus</p>
-        <button type="button" class="btn btn-outline-secondary" @onclick="DismissSummaryAsync">Close</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="DismissSummaryAsync">Close</button>
     </dialog>
 }
 
@@ -186,6 +202,9 @@
     private bool _dialogOpen;
     private bool _showDialog;
     private ElementReference _dialog;
+    private readonly Dictionary<DateOnly, TransferStatus> _transfers = [];
+    private bool _jiraConfirmed;
+    private bool _myWorkConfirmed;
     private bool _summaryDialogOpen;
     private bool _showSummaryDialog;
     private ElementReference _summaryDialog;
@@ -305,40 +324,59 @@
         _summaryError = null;
         _copyStatus = null;
 
-        var result = await Service.LoadAsync(date);
-        _busy = false;
-
-        if (!result.IsSuccess || Service.Snapshot is not { } snapshot || snapshot.Date != date)
-        {
-            _historyError = "Could not refresh this day. The summary was not opened; check local storage access and try again.";
-            return;
-        }
-
-        if (snapshot.Totals.TotalMinutes != WorkdayTotals.TargetMinutes)
-        {
-            _historyError = "This day changed and no longer totals exactly 7h 12m. Refresh the entries and try again.";
-            return;
-        }
-
         try
         {
-            _summary = WorkdaySummary.Create(snapshot.Entries);
-        }
-        catch (ArgumentException)
-        {
-            _historyError = "This day could not be summarized. Refresh the entries and try again.";
-            return;
-        }
+            var result = await Service.LoadAsync(date);
 
-        _activeSummaryTab = SummaryTab.Jira;
-        _summaryDialogOpen = true;
-        _showSummaryDialog = true;
+            if (!result.IsSuccess || Service.Snapshot is not { } snapshot || snapshot.Date != date)
+            {
+                _historyError = "Could not refresh this day. The summary was not opened; check local storage access and try again.";
+                return;
+            }
+
+            if (snapshot.Totals.TotalMinutes != WorkdayTotals.TargetMinutes)
+            {
+                _historyError = "This day changed and no longer totals exactly 7h 12m. Refresh the entries and try again.";
+                return;
+            }
+
+            try
+            {
+                _summary = WorkdaySummary.Create(snapshot.Entries);
+            }
+            catch (ArgumentException)
+            {
+                _historyError = "This day could not be summarized. Refresh the entries and try again.";
+                return;
+            }
+
+            try
+            {
+                await RefreshTransfersAsync(date, date.AddDays(1));
+            }
+            catch (WorkEntryStoreException)
+            {
+                _historyError = "Could not load transfer status. Check local storage access and try again.";
+                return;
+            }
+
+            var transferState = GetTransferState(date);
+            _jiraConfirmed = transferState.Jira;
+            _myWorkConfirmed = transferState.MyWork;
+            _activeSummaryTab = SummaryTab.Jira;
+            _summaryDialogOpen = true;
+            _showSummaryDialog = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     [JSInvokable]
     public async Task DismissSummaryAsync()
     {
-        if (!_summaryDialogOpen)
+        if (_busy || !_summaryDialogOpen)
         {
             return;
         }
@@ -347,6 +385,73 @@
         _summaryDialogOpen = false;
         _summary = null;
         await InvokeAsync(StateHasChanged);
+    }
+
+    private TransferStatus GetTransferState(DateOnly date) => _transfers.GetValueOrDefault(date) ?? TransferStatus.Pending;
+
+    private async Task RefreshTransfersAsync(DateOnly from, DateOnly before)
+    {
+        var states = await TransferStore.ReadTransfersAsync(from, before);
+        foreach (var date in _transfers.Keys.Where(date => date >= from && date < before).ToArray())
+        {
+            _transfers.Remove(date);
+        }
+
+        foreach (var (date, status) in states)
+        {
+            _transfers[date] = status;
+        }
+    }
+
+    private async Task SetTransferAsync(TransferSystem system, bool confirmed)
+    {
+        if (_busy || _summary is null)
+        {
+            return;
+        }
+
+        var date = _summary.WorkDate;
+        _busy = true;
+        _summaryError = null;
+        try
+        {
+            if (!await TransferStore.SetTransferAsync(date, system, confirmed))
+            {
+                _summaryError = "This day changed and no longer totals exactly 7h 12m. Close the summary, refresh and try again.";
+                return;
+            }
+
+            await RefreshTransfersAsync(date, date.AddDays(1));
+            var status = GetTransferState(date);
+            _jiraConfirmed = status.Jira;
+            _myWorkConfirmed = status.MyWork;
+            if (_outstandingStartDate is { } start && date >= start && date < Today
+                && date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            {
+                if (status.IsSettled)
+                {
+                    _outstandingDates.Remove(date);
+                    _outstandingDays = _outstandingDays.Where(day => day.Date != date).ToArray();
+                }
+                else if (Service.Snapshot is { } day && day.Date == date)
+                {
+                    _outstandingDates.Add(date);
+                    _outstandingDays = _outstandingDays.Where(item => item.Date != date).Append(day)
+                        .OrderByDescending(item => item.Date).ToArray();
+                }
+            }
+        }
+        catch (WorkEntryStoreException)
+        {
+            _summaryError = "Could not update transfer status. Check local storage access and retry.";
+            return;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await ReadHistoryAsync(false);
     }
 
     private void SelectSummaryTab(SummaryTab tab)
@@ -501,6 +606,12 @@
         }
         _busy = true;
         _retryOlder = older;
+        var previousHistory = HistoryService.Snapshot;
+        var previousTransfers = new Dictionary<DateOnly, TransferStatus>(_transfers);
+        var previousOutstandingDays = _outstandingDays;
+        var previousOutstandingDates = _outstandingDates;
+        var previousOutstandingStart = _outstandingStartDate;
+        var previousOutstandingHasOlder = _outstandingHasOlder;
         try
         {
             var result = older ? await HistoryService.LoadOlderAsync() : await HistoryService.RefreshAsync();
@@ -517,9 +628,22 @@
                     {
                         await RefreshOutstandingDaysAsync(history.LocalToday);
                     }
+
+                    var firstHistoryDate = history.OldestLoadedBoundary ?? history.LocalToday;
+                    await RefreshTransfersAsync(firstHistoryDate, history.LocalToday.AddDays(1));
                 }
                 catch (WorkEntryStoreException)
                 {
+                    HistoryService.RestoreSnapshot(previousHistory);
+                    _transfers.Clear();
+                    foreach (var (date, status) in previousTransfers)
+                    {
+                        _transfers[date] = status;
+                    }
+                    _outstandingDays = previousOutstandingDays;
+                    _outstandingDates = previousOutstandingDates;
+                    _outstandingStartDate = previousOutstandingStart;
+                    _outstandingHasOlder = previousOutstandingHasOlder;
                     _historyError = "Outstanding days could not be refreshed. Check local storage access and retry.";
                 }
             }
@@ -566,7 +690,9 @@
             return;
         }
 
-        var dates = OutstandingDays.Find(new OutstandingDaysState(start), before);
+        await RefreshTransfersAsync(start, before);
+        var dates = OutstandingDays.Find(new OutstandingDaysState(start), before)
+            .Where(date => !GetTransferState(date).IsSettled).ToArray();
         var entriesByDate = (await EntryStore.ReadHistoryRangeAsync(start, before)).Days.ToDictionary(day => day.Date);
         var days = dates.Select(date => entriesByDate.GetValueOrDefault(date)
             ?? new WorkdaySnapshot(date, Array.Empty<WorkEntry>())).ToArray();

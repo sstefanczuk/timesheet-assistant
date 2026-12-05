@@ -7,6 +7,11 @@ public sealed class WorkEntryHistoryService(IWorkEntryStore store, Func<DateOnly
 
     public WorkEntryHistorySnapshot? Snapshot { get; private set; }
 
+    public void RestoreSnapshot(WorkEntryHistorySnapshot? snapshot)
+    {
+        Snapshot = snapshot;
+    }
+
     public Task<WorkdayResult> LoadAsync(CancellationToken cancellationToken = default) =>
         ExecuteAsync(HistoryOperation.Initial, cancellationToken);
 

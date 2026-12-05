@@ -1,0 +1,12 @@
+<span class="transfer-badge @(Confirmed ? "transfer-badge-confirmed" : "transfer-badge-pending")"
+      title="@StatusText" aria-label="@StatusText" role="img" tabindex="0">
+    <span aria-hidden="true">@(Confirmed ? "✓" : "⚠")</span>
+    <span aria-hidden="true">@SystemName</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string SystemName { get; set; } = string.Empty;
+    [Parameter] public bool Confirmed { get; set; }
+
+    private string StatusText => $"{(Confirmed ? "Transferred" : "Not transferred")} to {SystemName}";
+}

@@ -30,6 +30,9 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IOutstandingDaysStore>(services =>
 			services.GetRequiredService<StorageInitialization>().Store
 			?? throw new InvalidOperationException("Local storage is unavailable."));
+		builder.Services.AddSingleton<ITransferStatusStore>(services =>
+			services.GetRequiredService<StorageInitialization>().Store
+			?? throw new InvalidOperationException("Local storage is unavailable."));
 		builder.Services.AddScoped(services => new WorkdayService(
 			services.GetRequiredService<IWorkEntryStore>(), () => DateOnly.FromDateTime(DateTime.Now)));
 		builder.Services.AddScoped(services => new WorkEntryHistoryService(

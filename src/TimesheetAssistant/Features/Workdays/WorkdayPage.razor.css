@@ -42,6 +42,7 @@ td, th { overflow-wrap: anywhere; }
 .summary-table tfoot .summary-total { color: var(--text); background: var(--surface-raised); font-weight: 700; }
 .summary-table tfoot th, .summary-table tfoot td { padding: .65rem .5rem; }
 .summary-copy-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.transfer-preview { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
 .summary-copy-status { min-height: 1.4em; margin-top: .75rem; color: var(--success); }
 @media (max-width: 42rem) {
     .summary-dialog { padding: 1rem; }

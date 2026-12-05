@@ -110,8 +110,8 @@ acceptance remains a manual check on the published package.
 
 `WorkEntryHistoryUpgradeTests` prepare a scenario-owned version 1 database and
 verify that the application refuses to open it without changing its bytes. After
-the test moves that file aside, a new launch creates an empty version 2 database.
-There is no version 1 data migration; the prior executable is not required by
+the test moves that file aside, a new launch creates an empty version 3 database.
+A version 2 database is migrated to version 3 without deleting entries or the tracking boundary. There is no version 1 data migration; the prior executable is not required by
 this test. The copied-application scenario remains a separate folder-independence
 check.
 
