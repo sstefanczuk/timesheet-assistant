@@ -183,28 +183,28 @@ Wersja 2 przechodzi do 3 atomowo po kontroli integralności i schematu, bez prze
 
 #### Automated
 
-- [x] 1.1 Rozwiązanie kompiluje się w konfiguracji Release, a testy jednostkowe przechodzą przed publikacją.
-- [x] 1.2 Opublikowany EXE przechodzi istniejący desktop smoke na odizolowanych danych, z co najmniej jednym wykonanym testem.
+- [x] 1.1 Rozwiązanie kompiluje się w konfiguracji Release, a testy jednostkowe przechodzą przed publikacją. — 48a2ac8
+- [x] 1.2 Opublikowany EXE przechodzi istniejący desktop smoke na odizolowanych danych, z co najmniej jednym wykonanym testem. — 48a2ac8
 
 #### Manual
 
-- [x] 1.3 Autor ocenia podgląd obu zakładek i akcji, stany, klawiaturę oraz oba motywy w rzeczywistej aplikacji; uwagi są zapisane przed implementacją mechaniki.
+- [x] 1.3 Autor ocenia podgląd obu zakładek i akcji, stany, klawiaturę oraz oba motywy w rzeczywistej aplikacji; uwagi są zapisane przed implementacją mechaniki. — 48a2ac8
 
 ### Phase 2: Mechanika i trwały zapis
 
 #### Automated
 
-- [x] 2.1 Reguły potwierdzeń i zaległości przechodzą w `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj`.
-- [x] 2.2 Rozwiązanie kompiluje się poleceniem `dotnet build TimesheetAssistant.sln`.
+- [x] 2.1 Reguły potwierdzeń i zaległości przechodzą w `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj`. — 48a2ac8
+- [x] 2.2 Rozwiązanie kompiluje się poleceniem `dotnet build TimesheetAssistant.sln`. — 48a2ac8
 
 ### Phase 3: Testy desktopowe, restart i odbiór
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą przed pakowaniem, a Release EXE zostaje opublikowany zgodnie z `src/TimesheetAssistant.UiTests/README.md`.
-- [x] 3.2 Docelowe testy S-04 migracji, potwierdzeń, resetów, historii i awarii przechodzą na opublikowanym EXE, z co najmniej jednym wykonanym testem i zapisanym TRX.
-- [x] 3.3 Desktop smoke `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj -c Release --filter "Category=Smoke" --logger trx` przechodzi na tym EXE, z co najmniej jednym wykonanym testem.
+- [x] 3.1 Testy jednostkowe przechodzą przed pakowaniem, a Release EXE zostaje opublikowany zgodnie z `src/TimesheetAssistant.UiTests/README.md`. — 48a2ac8
+- [x] 3.2 Docelowe testy S-04 migracji, potwierdzeń, resetów, historii i awarii przechodzą na opublikowanym EXE, z co najmniej jednym wykonanym testem i zapisanym TRX. — 48a2ac8
+- [x] 3.3 Desktop smoke `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj -c Release --filter "Category=Smoke" --logger trx` przechodzi na tym EXE, z co najmniej jednym wykonanym testem. — 48a2ac8
 
 #### Manual
 
-- [x] 3.4 Autor potwierdza rzeczywisty przepływ potwierdzenia, cofnięcia, korekty i restartu oraz zapisany wynik kontroli interfejsu z fazy 1.
+- [x] 3.4 Autor potwierdza rzeczywisty przepływ potwierdzenia, cofnięcia, korekty i restartu oraz zapisany wynik kontroli interfejsu z fazy 1. — 48a2ac8
