@@ -55,3 +55,5 @@ Add `btn-sm` for compact table-row actions. Bootstrap spacing utilities such as 
 - Place cross-page notifications and progress in the single-line global status strip at the bottom of the application. Keep page-specific validation and loading errors beside the affected content.
 - In daily work-entry summaries, use a green check only when the target is met exactly and a yellow warning when time is under or over target. Place the icon in a circular outline as the first item; align the date, total and remaining/excess text on a shared baseline.
 - Reuse the existing `WorkdayConfirmation` for its current workday confirmation flow. Dialogs must identify their title and message, support keyboard operation and manage focus when opened and closed; do not assume the existing component is a general-purpose dialog API.
+
+- Use the feature-owned `TransferStatusBadge` for Jira and MyWork transfer states in the workday table and summaries. Reuse the day-status check and warning symbols and the `--success` and `--warning` theme tokens; expose the full status as accessible text and a hover title.
