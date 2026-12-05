@@ -1,3 +1,6 @@
+
+> Decyzja 2026-12-05: do częstej lokalnej weryfikacji UI używaj grupy `Category=Smoke` w projekcie `src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj`. Pełny projekt UiTests uruchamiaj wyłącznie na żądanie użytkownika, także przed większym wydaniem według jego decyzji. Poniższe wcześniejsze zapisy o obowiązkowym pełnym przebiegu nie są aktualną polityką; F-01 pozostaje odłożone.
+
 # First Windows technical prerelease
 
 ## Approved scope
