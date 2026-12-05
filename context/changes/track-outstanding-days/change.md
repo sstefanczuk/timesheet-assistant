@@ -1,7 +1,7 @@
 ---
 change_id: track-outstanding-days
 title: Wybór zaległego dnia
-status: implemented
+status: impl_reviewed
 created: 2026-12-04
 updated: 2026-12-04
 archived_at: null
