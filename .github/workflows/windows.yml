@@ -20,7 +20,24 @@ defaults:
     shell: pwsh
 
 jobs:
-  build:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changes
+        id: classify
+        shell: bash
+        run: node scripts/classify-docs-only.cjs
+
+  full-build:
+    needs: classify
+    if: needs.classify.outputs.docs_only == 'false'
     runs-on: windows-2025
     timeout-minutes: 45
     outputs:
@@ -31,7 +48,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Test release eligibility
-        run: node --test scripts/verify-release-eligibility.test.cjs
+        run: node --test scripts/verify-release-eligibility.test.cjs scripts/classify-docs-only.test.cjs
       - name: Verify merged pull request for release
         if: github.event_name == 'push'
         env:
@@ -71,9 +88,26 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+  build:
+    if: always()
+    needs: [classify, full-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required build result
+        shell: bash
+        env:
+          CLASSIFY_RESULT: ${{ needs.classify.result }}
+          DOCS_ONLY: ${{ needs.classify.outputs.docs_only }}
+          FULL_BUILD_RESULT: ${{ needs.full-build.result }}
+        run: |
+          if [[ "$CLASSIFY_RESULT" != success ]]; then exit 1; fi
+          if [[ "$DOCS_ONLY" == true && "$FULL_BUILD_RESULT" == skipped ]]; then exit 0; fi
+          if [[ "$DOCS_ONLY" == false && "$FULL_BUILD_RESULT" == success ]]; then exit 0; fi
+          exit 1
+
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, full-build]
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -87,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PREVIEW_VERSION: ${{ needs.build.outputs.version }}
+          PREVIEW_VERSION: ${{ needs.full-build.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "v$env:PREVIEW_VERSION"
