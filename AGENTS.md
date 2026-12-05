@@ -19,16 +19,16 @@ Create a feature branch from `main` and make feature commits there. Open a pull 
 
 Run commands from the repository root on Windows with the .NET 10 SDK and `maui-windows` workload installed.
 
-- `dotnet build TimesheetAssistant.sln` builds the application and both test projects.
+- `dotnet build TimesheetAssistant.sln` builds the application and all test projects.
 - `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj` runs pure-logic tests before packaging.
-- After publishing, set `TIMESHEET_ASSISTANT_TEST_APP` to the absolute path of the Release `TimesheetAssistant.exe`, then run `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj --logger trx`. Windows and WebView2 Evergreen Runtime are required; see @src/TimesheetAssistant.UiTests/README.md for publication commands.
+- After publishing, set `TIMESHEET_ASSISTANT_TEST_APP` to the absolute path of the Release `TimesheetAssistant.exe`, then run `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj --filter "Category=Smoke" --logger trx` for frequent checks; run the full `src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj` only at the user's request. Windows and WebView2 Evergreen Runtime are required; see @src/TimesheetAssistant.UiTests/README.md for publication commands.
 - `dotnet list TimesheetAssistant.sln package --vulnerable --include-transitive --source https://api.nuget.org/v3/index.json` audits direct and transitive dependencies.
 
 Launch the application from Visual Studio using the Windows target. Report blocked checks separately from successful checks.
 
 ## Layout and Implementation
 
-@TimesheetAssistant.sln contains the application in `src/TimesheetAssistant/` and separate tests in `src/TimesheetAssistant.UnitTests/` and `src/TimesheetAssistant.UiTests/`. Organize product code and tests by feature under `Features/<FeatureName>/` within each applicable project, following @src/AGENTS.md; keep feature-owned Razor pages with their feature. Shared Razor layouts/routing remain in `Components/`; web assets belong in `wwwroot/`, MAUI assets in `Resources/`, and Windows integration in `Platforms/Windows/`. Register application services in @src/TimesheetAssistant/MauiProgram.cs. Follow @.editorconfig and the C# style and spacing rules in @src/AGENTS.md.
+@TimesheetAssistant.sln contains the application in `src/TimesheetAssistant/` and tests in `src/TimesheetAssistant.UnitTests/` and `src/TimesheetAssistant.UiTests/`. Organize product code and tests by feature under `Features/<FeatureName>/` within each applicable project, following @src/AGENTS.md; keep feature-owned Razor pages with their feature. Shared Razor layouts/routing remain in `Components/`; web assets belong in `wwwroot/`, MAUI assets in `Resources/`, and Windows integration in `Platforms/Windows/`. Register application services in @src/TimesheetAssistant/MauiProgram.cs. Follow @.editorconfig and the C# style and spacing rules in @src/AGENTS.md.
 
 Use @context/foundation/prd.md for product scope and @context/foundation/tech-stack.md for stack decisions. Local persistence is required by the MVP; Jira/MyWork integrations and authentication remain out of scope.
 
@@ -38,7 +38,7 @@ Use @context/foundation/prd.md for product scope and @context/foundation/tech-st
 
 The implemented test architecture uses separate `TimesheetAssistant.UnitTests` (pure logic, without Playwright, WebView2, an EXE or real storage) and `TimesheetAssistant.UiTests` (real application workflows). S-01 includes explicit persistence/restart scenarios and scenario-owned domain-storage isolation; acceptance requires recorded successful execution and author confirmation. Do not introduce an IntegrationTests project. See @context/foundation/tech-stack.md.
 
-Run UnitTests before packaging and UiTests against `artifacts/publish-<version>/TimesheetAssistant.exe` after packaging. Separate suites by project paths, not category filters. `artifacts/desktop-ui/` holds TRX and per-session logs, plus screenshots/traces when available on failure. CDP and unique profiles apply only to the launched child, never global debug settings.
+Run UnitTests before packaging and the UiTests smoke group against `artifacts/publish-<version>/TimesheetAssistant.exe` after packaging. Run the full UiTests suite only at the user's request, including before a larger release when they decide. Add targeted verification appropriate to the changed feature. Separate unit and UI suites by project paths; select the UI smoke group with `--filter "Category=Smoke"` and verify at least one test executed. `artifacts/desktop-ui/` holds TRX and per-session logs, plus screenshots/traces when available on failure. CDP and unique profiles apply only to the launched child, never global debug settings.
 
 The desktop CI gate is deferred as of 2026-11-11. Its workflow candidate is preserved in local branch `wip/f-01-desktop-ui-gate-20261111` at `8980a91`; main retains its existing build/package/release workflow without the desktop gate. The candidate requires a successful runner exit and a TRX with at least one executed test and no failures, and uploads `desktop-ui-diagnostics` separately even after failure with three-day retention. Continue local desktop verification; a green main build does not establish desktop CI acceptance. F-01 remains incomplete until successful and controlled-failure CI runs are recorded.
 

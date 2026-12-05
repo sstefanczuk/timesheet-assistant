@@ -20,7 +20,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Pure verification failed.' }
 $previous = $env:TIMESHEET_ASSISTANT_TEST_APP
 try {
     $env:TIMESHEET_ASSISTANT_TEST_APP = Join-Path (Get-Location) 'artifacts/publish-<version>/TimesheetAssistant.exe'
-    dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj -c Release --logger trx
+    dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj -c Release --filter "Category=Smoke" --logger trx
     if ($LASTEXITCODE -ne 0) { throw 'Desktop verification failed.' }
 }
 finally {
@@ -28,6 +28,18 @@ finally {
 }
 ```
 
+The command above runs the frequent smoke suite: save a workday entry and read it
+back after restarting the real application. Run additional targeted verification
+when the change warrants it. Run the full UI suite only when requested by the user,
+using the same setup and this command:
+
+```powershell
+dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj -c Release --logger trx
+```
+
+Verify the runner reports at least one executed test; an empty selection is not a successful smoke check. The full suite includes the smoke test. Its upgrade scenario also requires
+`TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP` as described below. F-01 remains deferred;
+this local smoke suite does not establish CI acceptance.
 Each test creates its own `DesktopScenario`, with a unique GUID root beneath
 `%TEMP%/TimesheetAssistant.UiScenarios`. Its domain `data` directory survives all
 launches in that scenario. Every launch has a separate fixture and fresh WebView2
