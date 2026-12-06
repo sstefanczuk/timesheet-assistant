@@ -58,8 +58,8 @@ North star oznacza tutaj najmniejszy kompletny przepływ, który potwierdza gł�
 | S-08 | copy-earlier-day-entries | Użytkownik może powielić pojedynczy wpis przez dostępny przy nim przycisk; aplikacja otwiera ten sam formularz Add entry z danymi źródłowymi i najwcześniejszą późniejszą niepełną datą roboczą (poniedziałek–piątek) do dziś. Użytkownik może edytować kopię przed zapisem; zapis tworzy niezależny wpis, a anulowanie nie zapisuje zmian. | S-09 | FR-006 | done |
 | S-02 | prepare-dual-system-summaries | Użytkownik może otworzyć osobne podsumowania kompletnego dnia i kopiować teksty do Jiry i MyWork; dodatkowe 48 min otrzymuje najdłuższy pojedynczy wpis, przy remisie pierwszy zapisany. | S-08 | US-01, FR-007, FR-008 | done |
 | S-03 | track-outstanding-days | Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli; starsze nierozliczone dni pozostają widoczne. | S-01 | FR-001, FR-002 | done |
-| S-04 | confirm-day-transfers | Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia. | S-02, S-03 | FR-005, FR-009, FR-010 | in-progress |
-| S-05 | settle-holiday-and-leave | Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia. | S-04 | FR-003, FR-009, FR-010 | proposed |
+| S-04 | confirm-day-transfers | Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia. | S-02, S-03 | FR-005, FR-009, FR-010 | done |
+| S-05 | settle-holiday-and-leave | Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia. | S-04 | FR-003, FR-009, FR-010 | planning |
 | S-06 | reuse-entry-templates | Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów. | S-01 | FR-004 | proposed |
 | F-01 | verify-desktop-ui-path | (foundation) Umożliwić automatyczne uruchomienie aplikacji i interakcję z jej interfejsem na odizolowanych danych w CI. | S-01, S-07, S-09, S-08, S-02, S-03, S-04, S-05, S-06 | US-01; Non-Functional Requirements | in-progress |
 
@@ -189,7 +189,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Anulowanie zastąpienia zachowuje istniejące wpisy; wymagane potwierdzenia muszą odpowiadać typowi dnia i przetrwać restart.
-- **Status:** proposed
+- **Status:** planning
 
 ### S-06: Ponowne używanie szablonów
 
