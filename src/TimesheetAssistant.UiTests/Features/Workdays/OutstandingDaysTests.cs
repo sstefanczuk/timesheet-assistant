@@ -48,7 +48,7 @@ public sealed class OutstandingDaysTests
             await editor.ReadyAsync();
             var today = DateOnly.FromDateTime(DateTime.Now);
             var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
-            var olderEntryDate = monday.AddDays(-7);
+            var olderEntryDate = monday.AddDays(-14);
             var olderEmptyDate = olderEntryDate.AddDays(1);
             await editor.DateAsync(olderEntryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             await editor.AddAsync("S03-PAGE", "Older page", "", "1h");

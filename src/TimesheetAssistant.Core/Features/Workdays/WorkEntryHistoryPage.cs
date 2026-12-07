@@ -5,7 +5,7 @@ public sealed class WorkEntryHistoryPage
     public WorkEntryHistoryPage(IEnumerable<WorkdaySnapshot> days, bool hasOlder)
     {
         Days = Array.AsReadOnly(days.Select(day => new WorkdaySnapshot(day.Date,
-            Array.AsReadOnly(day.Entries.ToArray()))).ToArray());
+            Array.AsReadOnly(day.Entries.ToArray()), day.Type)).ToArray());
         HasOlder = hasOlder;
     }
 

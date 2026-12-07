@@ -114,7 +114,7 @@ public sealed class WorkEntryHistoryTests
             await history.OlderAsync(retainedDates.Append(days[5].Date).ToArray());
             await new WorkdayScreen(restarted).EnsureDateVisibleAsync(days[4].Date);
             await history.DayAsync(days[5]);
-            await Expect(history.Day(days[4].Date).GetByText("No entries", new() { Exact = true })).ToBeVisibleAsync();
+            await Expect(history.Day(days[4].Date)).ToHaveCountAsync(0);
             await history.ExhaustedAsync();
         });
     }

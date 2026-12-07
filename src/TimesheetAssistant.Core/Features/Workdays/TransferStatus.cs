@@ -6,11 +6,11 @@ public enum TransferSystem
     MyWork
 }
 
-public sealed record TransferStatus(bool Jira, bool MyWork)
+public sealed record TransferStatus(bool Jira, bool? MyWork)
 {
     public static TransferStatus Pending { get; } = new(false, false);
 
-    public bool IsSettled => Jira && MyWork;
+    public bool IsSettled => Jira && MyWork is not false;
 }
 
 public interface ITransferStatusStore

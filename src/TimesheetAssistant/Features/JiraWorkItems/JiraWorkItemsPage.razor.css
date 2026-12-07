@@ -1,0 +1,50 @@
+.preview-notice { margin-bottom: 1.5rem; }
+.work-item-section { padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .4rem; }
+.out-of-office-section { margin: 0 0 1.25rem; }
+.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
+.section-heading h2 { margin: 0 0 .25rem; }
+.section-description { margin: 0; color: var(--muted); }
+.preview-count, .selected-label { display: inline-flex; align-items: center; padding: .25rem .55rem; color: var(--muted); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 999px; font-size: .82rem; font-weight: 650; white-space: nowrap; }
+.work-item-form { display: grid; grid-template-columns: 11rem minmax(14rem, 1fr) auto; align-items: end; gap: 1rem; margin-bottom: 1.25rem; padding: 1rem; background: var(--surface-raised); border: 1px solid var(--border); border-radius: .35rem; }
+.form-field { min-width: 0; }
+.form-field:first-child .form-control { width: 11rem; max-width: 100%; }
+.form-field .form-text { min-height: 1.2em; }
+.form-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.field-error { margin: .25rem 0 0; color: var(--danger); }
+.work-items-table { margin-bottom: 0; }
+.work-items-table caption { caption-side: bottom; padding-top: .5rem; }
+.work-items-table thead th { background: var(--surface-raised); }
+.jira-id-cell { width: 10rem; white-space: nowrap; }
+.actions-heading { width: 6rem; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.row-actions .btn { min-width: 0; }
+.row-actions .icon-action, .row-actions .summary-button { width: 2rem; height: 2rem; padding: .25rem; }
+.row-actions .button-icon { display: inline-block; width: 100%; height: 100%; margin: 0; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
+.row-actions .summary-button-disabled { opacity: 1; }
+.row-actions .summary-button-disabled, .row-actions .summary-button-disabled:hover, .row-actions .summary-button-disabled:focus, .row-actions .summary-button-disabled:active { color: #77797e; background: transparent; border-color: #77797e; box-shadow: none; filter: none; }
+.row-actions .summary-button-disabled .button-icon { color: inherit; }
+.delete-button-wrap { position: relative; display: inline-flex; }
+.empty-state, .selection-empty { display: flex; flex-direction: column; gap: .3rem; padding: 1rem; color: var(--muted); background: var(--surface-raised); border: 1px dashed var(--border); border-radius: .35rem; }
+.empty-state strong { color: var(--text); }
+.page-notice { min-height: 1.3rem; margin: .75rem 0 0; color: var(--muted); }
+.section-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-radius: 50%; }
+.section-icon svg { width: 1.3rem; height: 1.3rem; }
+.selector-field { max-width: 38rem; }
+.form-select { color: var(--text); background-color: var(--surface); border-color: var(--border); }
+.form-select:focus { border-color: var(--accent); box-shadow: none; }
+.selection-preview { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: 1rem; padding: .8rem 1rem; background: var(--surface-raised); border: 1px solid var(--border); border-radius: .35rem; }
+.selection-mark { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; color: var(--success); border: 1px solid currentColor; border-radius: 50%; font-size: .8rem; font-weight: 800; }
+.selection-preview .selected-label { margin-left: auto; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+@media (max-width: 52rem) {
+    .work-item-form { grid-template-columns: 11rem minmax(0, 1fr); }
+    .title-field { grid-column: span 2; }
+    .form-actions { grid-column: span 2; }
+}
+@media (max-width: 34rem) {
+    .work-item-section { padding: .9rem; }
+    .work-item-form { grid-template-columns: 1fr; gap: .7rem; }
+    .form-field:first-child .form-control { width: 11rem; }
+    .title-field, .form-actions { grid-column: auto; }
+    .section-heading { align-items: flex-start; }
+    .actions-heading { width: 6rem; }
+}

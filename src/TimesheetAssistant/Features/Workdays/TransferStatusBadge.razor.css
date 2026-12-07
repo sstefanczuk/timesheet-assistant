@@ -1,3 +1,5 @@
 .transfer-badge { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border: 1px solid currentColor; border-radius: 999px; font-size: .8rem; line-height: 1.25; white-space: nowrap; }
 .transfer-badge-confirmed { color: var(--success); }
 .transfer-badge-pending { color: var(--warning); }
+.transfer-badge-na { color: var(--muted); }
+.transfer-badge-icon { width: .9rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }

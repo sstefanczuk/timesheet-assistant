@@ -21,7 +21,7 @@ Run commands from the repository root on Windows with the .NET 10 SDK and `maui-
 
 - `dotnet build TimesheetAssistant.sln` builds the application and all test projects.
 - `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj` runs pure-logic tests before packaging.
-- After publishing, set `TIMESHEET_ASSISTANT_TEST_APP` to the absolute path of the Release `TimesheetAssistant.exe`, then run `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj --filter "Category=Smoke" --logger trx` for frequent checks; run the full `src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj` only at the user's request. Windows and WebView2 Evergreen Runtime are required; see @src/TimesheetAssistant.UiTests/README.md for publication commands.
+- After publishing, set `TIMESHEET_ASSISTANT_TEST_APP` to the absolute path of the Release `TimesheetAssistant.exe`, then run `dotnet test src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj --filter "Category=Smoke" --logger trx` for frequent checks; run the full `src/TimesheetAssistant.UiTests/TimesheetAssistant.UiTests.csproj` only at the user's request. Windows and WebView2 Evergreen Runtime are required; see @src/TimesheetAssistant.UiTests/README.md for publication commands. A request to review or accept a feature is not authorization to run the full UI suite; if the user has not explicitly asked for the full suite, stop before that command and ask.
 - `dotnet list TimesheetAssistant.sln package --vulnerable --include-transitive --source https://api.nuget.org/v3/index.json` audits direct and transitive dependencies.
 
 Launch the application from Visual Studio using the Windows target. Report blocked checks separately from successful checks.
