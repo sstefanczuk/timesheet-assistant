@@ -47,7 +47,7 @@ Przygotować widok na danych przykładowych, bez zapisu produktu.
 
 **Intent**: Umieścić „Jira Work Items” na drugiej pozycji lewego menu i udostępnić osobną stronę do zarządzania katalogiem.
 
-**Contract**: Pierwsza sekcja strony zapewnia prosty CRUD elementów z polami Jira ID i Title. Druga sekcja, „Out of Office Work Item”, zawiera dropdown z zapisanymi elementami i pozwala wybrać jeden dla dni Out of Office albo wyczyścić wybór. Usunięcie aktualnie wybranego elementu jest zablokowane z wyjaśnieniem, że należy najpierw zmienić lub wyczyścić wybór. Pokazać pusty stan, walidację, potwierdzenie usunięcia, błędy zapisu i możliwość ponowienia; lista i wybór zachowują się po restarcie. Strona korzysta ze wspólnych wzorców nawigacji, formularzy i stylów.
+**Contract**: Pierwsza sekcja strony zapewnia prosty, interaktywny podgląd CRUD elementów z polami Jira ID i Title, oparty na przykładowych danych w pamięci. Druga sekcja, „Out of Office Work Item”, zawiera dropdown z tymi elementami i pozwala wybrać jeden dla dni Out of Office albo wyczyścić wybór. Usunięcie aktualnie wybranego elementu jest zablokowane z wyjaśnieniem, że należy najpierw zmienić lub wyczyścić wybór. Pokazać pusty stan, walidację i potwierdzenie usunięcia; zmiany są tymczasowe i nie zapisują się po opuszczeniu strony ani restarcie. Strona korzysta ze wspólnych wzorców nawigacji, formularzy i stylów. Trwałość, rzeczywiste błędy zapisu i ponawianie należą do fazy 3.
 
 ### Success Criteria:
 
@@ -176,37 +176,37 @@ Wersje 2 i 3 zachowują wszystkie istniejące dane; nie przypisywać dawnym dnio
 
 #### Automated
 
-- [ ] 1.1 Rozwiązanie kompiluje się: `dotnet build TimesheetAssistant.sln`.
+- [x] 1.1 Rozwiązanie kompiluje się: `dotnet build TimesheetAssistant.sln`.
 
 #### Manual
 
-- [ ] 1.2 Autor ocenia stronę Jira Work Items i stany widoku w rzeczywistej aplikacji; podgląd jest oznaczony jako nietrwały.
+- [x] 1.2 Autor ocenia stronę Jira Work Items i stany widoku w rzeczywistej aplikacji; podgląd jest oznaczony jako nietrwały.
 
 ### Phase 2: UI strony głównej — nowy przycisk
 
 #### Automated
 
-- [ ] 2.1 Rozwiązanie kompiluje się: `dotnet build TimesheetAssistant.sln`.
+- [x] 2.1 Rozwiązanie kompiluje się: `dotnet build TimesheetAssistant.sln --no-restore` (0 ostrzeżeń, 0 błędów).
 
 #### Manual
 
-- [ ] 2.2 Autor ocenia przycisk, ostrzeżenia, klawiaturę i oba motywy w rzeczywistej aplikacji; podgląd nie zmienia danych.
+- [x] 2.2 Autor potwierdził ręczny odbiór przycisku, ostrzeżeń, klawiatury i obu motywów w rzeczywistej aplikacji.
 
 ### Phase 3: Logika i zapis
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą: `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj`.
-- [ ] 3.2 Scenariusze bazy potwierdzają migrację, atomowość, zachowanie danych i blokadę niedozwolonych zapisów.
-- [ ] 3.3 Rozwiązanie kompiluje się: `dotnet build TimesheetAssistant.sln`.
+- [x] 3.1 Testy jednostkowe przechodzą: 131 testów, 0 błędów (Release, 2026-12-07).
+- [x] 3.2 Ukierunkowane scenariusze desktopowe potwierdzają atomową konwersję i powrót Out of Office oraz migracje v2 i v3.
+- [x] 3.3 `dotnet build TimesheetAssistant.sln --no-restore` przechodzi: 0 ostrzeżeń i błędów (2026-12-06).
 
 ### Phase 4: Weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Przechodzą ukierunkowane testy desktopowe oraz smoke opublikowanej aplikacji z `TIMESHEET_ASSISTANT_TEST_APP`, `--filter "Category=Smoke" --logger trx`; TRX potwierdza wykonanie co najmniej jednego testu.
-- [ ] 4.2 Testy jednostkowe przechodzą przed publikacją, a wyniki i ewentualne blokady są zapisane w `verification.md`.
+- [x] 4.1 Pełna suita desktopowa: 39/42 początkowo; po korekcie trzech nieaktualnych asercji wszystkie 3 wcześniej nieudane scenariusze przeszły. Łącznie potwierdzono 42 scenariusze; szczegóły i TRX w `verification.md`.
+- [x] 4.2 Testy jednostkowe przechodzą przed publikacją; wyniki zapisano w `verification.md`.
 
 #### Manual
 
-- [ ] 4.3 Autor potwierdza działanie i wygląd rzeczywistej aplikacji, w tym restart oraz ochronę wpisów; wynik zapisano w `verification.md`.
+- [x] 4.3 Autor potwierdził działanie i wygląd rzeczywistej aplikacji, w tym restart oraz ochronę wpisów; wynik zapisano w `verification.md`.

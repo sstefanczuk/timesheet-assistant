@@ -1,0 +1,191 @@
+@page "/jira-work-items"
+@using TimesheetAssistant.Core.Features.Workdays
+@inject JiraWorkItemService Service
+
+<PageTitle>Jira Work Items | Timesheet Assistant</PageTitle>
+
+<TimesheetAssistant.Components.PageHeader Title="Jira Work Items" />
+
+<section class="work-item-section out-of-office-section" aria-labelledby="out-of-office-title">
+    <div class="section-heading">
+        <div>
+            <h2 id="out-of-office-title">Out of Office Work Item</h2>
+            <p class="section-description">Choose the Jira item used when a day is marked Out of Office.</p>
+        </div>
+        <span class="section-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c0-5.4 1.1-9.5 4.2-13" /><path d="M15.2 8.3c.4-3.3 2.9-5.4 4.7-5.6.7 2.7-.4 5.3-3.7 7" /><path d="M15.9 7.5c2-2.7 5.3-3 6.7-2.3-.9 2.4-3 4.1-6.1 4.2" /><path d="M14.5 8c-1.1-3.2-4-4.5-5.8-4.1.1 2.6 1.8 4.8 5.3 5.6" /><path d="M13.6 8.7c-2.7-2.1-5.8-1.2-6.9.2 1.7 1.9 4.2 2.5 7.2 1.2" /><path d="M8 21h11M10 18h6" /></svg>
+        </span>
+    </div>
+
+    <div class="selector-field">
+        <label class="form-label" for="out-of-office-item">Selected Work Item</label>
+        <select id="out-of-office-item" class="form-select" value="@_selectedWorkItemId" @onchange="ChangeSelection">
+            <option value="">No Work Item selected</option>
+            @foreach (var item in _workItems)
+            {
+                <option value="@item.Id">@item.JiraId — @item.Title</option>
+            }
+        </select>
+    </div>
+
+    @if (SelectedWorkItem is { } selected)
+    {
+        <div class="selection-preview" role="status">
+            <span class="selection-mark" aria-hidden="true">✓</span>
+            <span><strong>@selected.JiraId</strong> · @selected.Title</span>
+            <span class="selected-label">Out of Office</span>
+        </div>
+    }
+    else
+    {
+        <div class="selection-empty" role="status">No Out of Office Work Item selected.</div>
+    }
+</section>
+
+<section class="work-item-section" aria-labelledby="work-items-title">
+    <div class="section-heading">
+        <div>
+            <h2 id="work-items-title">Work Items</h2>
+            <p class="section-description">Manage Jira IDs and titles available for your workday entries.</p>
+        </div>
+        <span class="preview-count">@_workItems.Count items</span>
+    </div>
+
+    <form class="work-item-form" @onsubmit="SaveWorkItem" @onsubmit:preventDefault>
+        <div class="form-field">
+            <label class="form-label" for="jira-id">Jira ID</label>
+            <input id="jira-id" class="form-control" @bind="_jiraId" aria-invalid="@HasError(nameof(_jiraId))" aria-describedby="jira-id-error" autocomplete="off" />
+            @if (_errors.TryGetValue(nameof(_jiraId), out var jiraIdError))
+            {
+                <p id="jira-id-error" class="field-error" role="alert">@jiraIdError</p>
+            }
+        </div>
+        <div class="form-field title-field">
+            <label class="form-label" for="work-item-title">Title</label>
+            <input id="work-item-title" class="form-control" @bind="_title" aria-invalid="@HasError(nameof(_title))" aria-describedby="work-item-title-error" autocomplete="off" />
+            @if (_errors.TryGetValue(nameof(_title), out var titleError))
+            {
+                <p id="work-item-title-error" class="field-error" role="alert">@titleError</p>
+            }
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">@(_editingId.HasValue ? "Save changes" : "Add Work Item")</button>
+            @if (_editingId.HasValue)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">Cancel</button>
+            }
+        </div>
+    </form>
+
+    @if (_workItems.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No Jira Work Items yet</strong>
+            <span>Add an item above to make it available in the Out of Office selector.</span>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table work-items-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Jira ID</th>
+                        <th scope="col">Title</th>
+                        <th scope="col" class="actions-heading">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _workItems)
+                    {
+                        <tr @key="item.Id">
+                            <th scope="row" class="jira-id-cell">@item.JiraId</th>
+                            <td>@item.Title</td>
+                            <td class="row-actions">
+                                <button type="button" class="btn btn-sm btn-outline-primary icon-action" aria-label="Edit work item" title="Edit work item" @onclick="() => EditWorkItem(item)"><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="m11.5 2.5 2 2-8 8-3 1 1-3zM10 4l2 2" /></svg></button>
+                                @if (IsSelected(item))
+                                {
+                                    <span class="delete-button-wrap" tabindex="0" title="Work item selected for Out of Office cannot be deleted">
+                                        <button type="button" class="btn btn-sm btn-outline-primary summary-button summary-button-disabled" aria-label="Delete work item" aria-disabled="true" disabled><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.5h4V4m2 0-.6 9H4.6L4 4m2 2v5m4-5v5" /></svg></button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger icon-action" aria-label="Delete work item" title="Delete work item" @onclick="() => RequestDelete(item)"><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.5h4V4m2 0-.6 9H4.6L4 4m2 2v5m4-5v5" /></svg></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (_notice is not null)
+    {
+        <p class="page-notice" role="status">@_notice</p>
+    }
+</section>
+
+@if (_pendingDeleteItem is { } deletingItem)
+{
+    <TimesheetAssistant.Features.Workdays.WorkdayConfirmation
+        Title="Delete Work Item?"
+        Message="@($"Delete {deletingItem.JiraId} — {deletingItem.Title}?")"
+        ConfirmText="Delete"
+        Confirmed="() => ConfirmDelete(deletingItem)"
+        Cancelled="CancelDelete" />
+}
+@code {
+    private List<JiraWorkItem> _workItems = [];
+    private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
+    private string _jiraId = string.Empty;
+    private string _title = string.Empty;
+    private string? _selectedWorkItemId;
+    private Guid? _editingId;
+    private JiraWorkItem? _pendingDeleteItem;
+    private string? _notice;
+    private JiraWorkItem? SelectedWorkItem => Guid.TryParse(_selectedWorkItemId, out var selectedId) ? _workItems.FirstOrDefault(item => item.Id == selectedId) : null;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+    private async Task RefreshAsync()
+    {
+        try { _workItems = (await Service.ReadAsync()).ToList(); _selectedWorkItemId = (await Service.ReadSelectedAsync())?.Id.ToString("D"); }
+        catch (WorkEntryStoreException) { _notice = "Could not load Work Items. Check local storage access and retry."; }
+    }
+    private bool HasError(string field) => _errors.ContainsKey(field);
+    private bool IsSelected(JiraWorkItem item) => Guid.TryParse(_selectedWorkItemId, out var id) && id == item.Id;
+    private async Task ChangeSelection(ChangeEventArgs args)
+    {
+        _notice = null; Guid? id = Guid.TryParse(args.Value?.ToString(), out var parsed) ? parsed : null;
+        try { if (await Service.SelectAsync(id)) _selectedWorkItemId = id?.ToString("D"); else _notice = "That Work Item is no longer available. Refresh and try again."; }
+        catch (WorkEntryStoreException) { _notice = "Could not save the selected Work Item. Check local storage access and retry."; }
+    }
+    private async Task SaveWorkItem()
+    {
+        _errors.Clear(); _notice = null;
+        try
+        {
+            var result = await Service.SaveAsync(_editingId, new JiraWorkItemInput(_jiraId, _title));
+            if (!result.IsSuccess)
+            {
+                if (result.Errors is not null) foreach (var error in result.Errors) _errors[error.Key == nameof(JiraWorkItemInput.JiraId) ? nameof(_jiraId) : nameof(_title)] = error.Value;
+                else _notice = "Work Item could not be saved. Refresh and try again.";
+                return;
+            }
+            var wasEdit = _editingId.HasValue; await RefreshAsync(); _notice = wasEdit ? "Work Item updated." : "Work Item added."; ClearForm();
+        }
+        catch (WorkEntryStoreException) { _notice = "Could not save this Work Item. Check local storage access and retry."; }
+    }
+    private void EditWorkItem(JiraWorkItem item) { _editingId = item.Id; _jiraId = item.JiraId; _title = item.Title; _pendingDeleteItem = null; _errors.Clear(); _notice = null; }
+    private void CancelEdit() { ClearForm(); _notice = null; }
+    private void RequestDelete(JiraWorkItem item) { _pendingDeleteItem = item; _notice = null; }
+    private async Task ConfirmDelete(JiraWorkItem item)
+    {
+        _pendingDeleteItem = null;
+        try { var result = await Service.DeleteAsync(item.Id); _notice = result.FailureReason == JiraWorkItemFailure.Selected ? "Work item selected for Out of Office cannot be deleted." : result.IsSuccess ? "Work Item deleted." : "Work Item was not found. Refresh and try again."; await RefreshAsync(); }
+        catch (WorkEntryStoreException) { _notice = "Could not delete this Work Item. Check local storage access and retry."; }
+    }
+    private void CancelDelete() => _pendingDeleteItem = null;
+    private void ClearForm() { _editingId = null; _jiraId = string.Empty; _title = string.Empty; _errors.Clear(); }
+}
+

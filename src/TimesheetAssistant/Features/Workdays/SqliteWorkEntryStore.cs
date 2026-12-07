@@ -4,7 +4,7 @@ using TimesheetAssistant.Core.Features.Workdays;
 
 namespace TimesheetAssistant.Features.Workdays;
 
-public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStore, ITransferStatusStore, IDisposable
+public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore, ITransferStatusStore, IDisposable
 {
     private const int BusyTimeoutSeconds = 5;
     private const string Columns = "entry_id, work_date, jira_id, title, description, duration_minutes, creation_order";
@@ -45,7 +45,7 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
                     "This database is from a previous version. Your data has not been changed. To start over, close the application, move or delete timesheet.db from the data directory, and restart the application.");
             }
 
-            if (schemaVersion is not (2 or 3))
+            if (schemaVersion is not (2 or 3 or 4))
             {
                 throw new StorageInitializationException(
                     "This database version is not supported. Your data has not been replaced. Use a compatible application version.");
@@ -73,20 +73,40 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             if (schemaVersion == 2)
             {
                 using var migration = writable.BeginTransaction();
-                using var migrate = writable.CreateCommand();
-                migrate.Transaction = migration;
-                migrate.CommandText = """
-                    CREATE TABLE transfer_status (work_date TEXT PRIMARY KEY NOT NULL, jira INTEGER NOT NULL CHECK(jira IN (0, 1)), mywork INTEGER NOT NULL CHECK(mywork IN (0, 1))) STRICT;
-                    PRAGMA user_version = 3;
-                    """;
-                migrate.ExecuteNonQuery();
+                using (var migrate = writable.CreateCommand())
+                {
+                    migrate.Transaction = migration;
+                    migrate.CommandText = "CREATE TABLE transfer_status (work_date TEXT PRIMARY KEY NOT NULL, jira INTEGER NOT NULL CHECK(jira IN (0, 1)), mywork INTEGER NOT NULL CHECK(mywork IN (0, 1))) STRICT;";
+                    migrate.ExecuteNonQuery();
+                }
+
+                CreateOutOfOfficeTables(writable, migration);
+                SetSchemaVersion(writable, migration, 4);
                 migration.Commit();
             }
-            else
+            else if (schemaVersion == 3)
             {
                 using var transfers = writable.CreateCommand();
                 transfers.CommandText = "SELECT work_date, jira, mywork FROM transfer_status LIMIT 0;";
                 using var transferReader = transfers.ExecuteReader();
+                using var migration = writable.BeginTransaction();
+                CreateOutOfOfficeTables(writable, migration);
+                SetSchemaVersion(writable, migration, 4);
+                migration.Commit();
+            }
+            else
+            {
+                foreach (var statement in new[]
+                {
+                    "SELECT id, work_item_id FROM out_of_office_selection LIMIT 0;",
+                    "SELECT work_item_id, jira_id, title FROM jira_work_items LIMIT 0;",
+                    "SELECT work_date, day_type FROM workdays LIMIT 0;"
+                })
+                {
+                    using var settings = writable.CreateCommand();
+                    settings.CommandText = statement;
+                    using var settingsReader = settings.ExecuteReader();
+                }
             }
 
             return;
@@ -109,10 +129,42 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             CREATE INDEX work_entries_date_order ON work_entries(work_date, creation_order);
             CREATE TABLE outstanding_tracking (id INTEGER PRIMARY KEY CHECK(id = 1), start_date TEXT NOT NULL) STRICT;
             CREATE TABLE transfer_status (work_date TEXT PRIMARY KEY NOT NULL, jira INTEGER NOT NULL CHECK(jira IN (0, 1)), mywork INTEGER NOT NULL CHECK(mywork IN (0, 1))) STRICT;
-            PRAGMA user_version = 3;
             """;
         command.ExecuteNonQuery();
+        CreateOutOfOfficeTables(connection, transaction);
+        SetSchemaVersion(connection, transaction, 4);
         transaction.Commit();
+    }
+
+    private static void CreateOutOfOfficeTables(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            CREATE TABLE jira_work_items (
+                work_item_id TEXT PRIMARY KEY NOT NULL,
+                jira_id TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(jira_id)) > 0 AND jira_id = trim(jira_id)),
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0 AND title = trim(title))
+            ) STRICT;
+            CREATE TABLE out_of_office_selection (
+                id INTEGER PRIMARY KEY CHECK(id = 1),
+                work_item_id TEXT REFERENCES jira_work_items(work_item_id) ON DELETE RESTRICT
+            ) STRICT;
+            CREATE TABLE workdays (
+                work_date TEXT PRIMARY KEY NOT NULL CHECK(length(work_date) = 10 AND work_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+                day_type TEXT NOT NULL CHECK(day_type = 'OutOfOffice')
+            ) STRICT;
+            CREATE INDEX workdays_date ON workdays(work_date);
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void SetSchemaVersion(SqliteConnection connection, SqliteTransaction transaction, int version)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"PRAGMA user_version = {version};";
+        command.ExecuteNonQuery();
     }
 
     public Task<OutstandingDaysState> ReadStateAsync(DateOnly initialStart, CancellationToken cancellationToken = default) =>
@@ -147,12 +199,37 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
         reset.ExecuteNonQuery();
     }
 
+    private static void EnsureOrdinaryDay(SqliteConnection connection, SqliteTransaction transaction, DateOnly date)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM workdays WHERE work_date = $date);";
+        command.Parameters.AddWithValue("$date", FormatDate(date));
+
+        if (Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 0)
+        {
+            throw new WorkEntryStoreException("Ordinary work entries cannot be changed on an Out of Office day.",
+                failureReason: WorkdayFailure.OutOfOffice);
+        }
+    }
+
     public Task<IReadOnlyDictionary<DateOnly, TransferStatus>> ReadTransfersAsync(DateOnly fromInclusive,
         DateOnly beforeExclusive, CancellationToken cancellationToken = default) =>
         ExecuteAsync<IReadOnlyDictionary<DateOnly, TransferStatus>>(connection =>
         {
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT work_date, jira, mywork FROM transfer_status WHERE work_date >= $from AND work_date < $before;";
+            command.CommandText = """
+                SELECT status.work_date, status.jira,
+                    CASE WHEN day.work_date IS NULL THEN status.mywork ELSE NULL END
+                FROM transfer_status AS status
+                LEFT JOIN workdays AS day ON day.work_date = status.work_date
+                WHERE status.work_date >= $from AND status.work_date < $before
+                UNION ALL
+                SELECT day.work_date, 0, NULL
+                FROM workdays AS day
+                LEFT JOIN transfer_status AS status ON status.work_date = day.work_date
+                WHERE day.work_date >= $from AND day.work_date < $before AND status.work_date IS NULL;
+                """;
             command.Parameters.AddWithValue("$from", FormatDate(fromInclusive));
             command.Parameters.AddWithValue("$before", FormatDate(beforeExclusive));
             using var reader = command.ExecuteReader();
@@ -161,10 +238,109 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             while (reader.Read())
             {
                 result.Add(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    new TransferStatus(reader.GetInt64(1) != 0, reader.GetInt64(2) != 0));
+                    new TransferStatus(reader.GetInt64(1) != 0, reader.IsDBNull(2) ? null : reader.GetInt64(2) != 0));
             }
 
             return result;
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<JiraWorkItem>> ReadJiraWorkItemsAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync<IReadOnlyList<JiraWorkItem>>(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT work_item_id, jira_id, title FROM jira_work_items ORDER BY jira_id COLLATE NOCASE;";
+            using var reader = command.ExecuteReader();
+            var items = new List<JiraWorkItem>();
+
+            while (reader.Read())
+            {
+                items.Add(new JiraWorkItem(Guid.ParseExact(reader.GetString(0), "D"), reader.GetString(1), reader.GetString(2)));
+            }
+
+            return items.AsReadOnly();
+        }, cancellationToken);
+
+    public Task<Guid?> ReadSelectedWorkItemIdAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync<Guid?>(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT work_item_id FROM out_of_office_selection WHERE id = 1;";
+            var selected = command.ExecuteScalar() as string;
+
+            return selected is null ? null : Guid.ParseExact(selected, "D");
+        }, cancellationToken);
+
+    public Task<JiraWorkItem?> AddJiraWorkItemAsync(string jiraId, string title,
+        CancellationToken cancellationToken = default) => ExecuteAsync<JiraWorkItem?>(connection =>
+    {
+        var item = new JiraWorkItem(Guid.NewGuid(), jiraId.Trim(), title.Trim());
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO jira_work_items(work_item_id, jira_id, title) VALUES($id, $jira, $title);";
+        command.Parameters.AddWithValue("$id", item.Id.ToString("D"));
+        command.Parameters.AddWithValue("$jira", item.JiraId);
+        command.Parameters.AddWithValue("$title", item.Title);
+        command.ExecuteNonQuery();
+
+        return item;
+    }, cancellationToken);
+
+    public Task<JiraWorkItem?> UpdateJiraWorkItemAsync(Guid id, string jiraId, string title,
+        CancellationToken cancellationToken = default) => ExecuteAsync<JiraWorkItem?>(connection =>
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE jira_work_items SET jira_id = $jira, title = $title WHERE work_item_id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString("D"));
+        command.Parameters.AddWithValue("$jira", jiraId.Trim());
+        command.Parameters.AddWithValue("$title", title.Trim());
+
+        if (command.ExecuteNonQuery() != 1)
+        {
+            return null;
+        }
+
+        return new JiraWorkItem(id, jiraId.Trim(), title.Trim());
+    }, cancellationToken);
+
+    public Task<bool> DeleteJiraWorkItemAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "DELETE FROM jira_work_items WHERE work_item_id = $id AND NOT EXISTS (SELECT 1 FROM out_of_office_selection WHERE id = 1 AND work_item_id = $id);";
+            command.Parameters.AddWithValue("$id", id.ToString("D"));
+            var deleted = command.ExecuteNonQuery() == 1;
+            transaction.Commit();
+
+            return deleted;
+        }, cancellationToken);
+
+    public Task<bool> SelectOutOfOfficeWorkItemAsync(Guid? id, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+
+            if (id.HasValue)
+            {
+                using var exists = connection.CreateCommand();
+                exists.Transaction = transaction;
+                exists.CommandText = "SELECT EXISTS(SELECT 1 FROM jira_work_items WHERE work_item_id = $id);";
+                exists.Parameters.AddWithValue("$id", id.Value.ToString("D"));
+
+                if (Convert.ToInt64(exists.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+                {
+                    return false;
+                }
+            }
+
+            using var select = connection.CreateCommand();
+            select.Transaction = transaction;
+            select.CommandText = "INSERT INTO out_of_office_selection(id, work_item_id) VALUES(1, $id) ON CONFLICT(id) DO UPDATE SET work_item_id = excluded.work_item_id;";
+            select.Parameters.AddWithValue("$id", id.HasValue ? id.Value.ToString("D") : DBNull.Value);
+            select.ExecuteNonQuery();
+            transaction.Commit();
+
+            return true;
         }, cancellationToken);
 
     public Task<bool> SetTransferAsync(DateOnly date, TransferSystem system, bool confirmed,
@@ -176,6 +352,19 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
         }
 
         using var transaction = connection.BeginTransaction();
+        using (var dayType = connection.CreateCommand())
+        {
+            dayType.Transaction = transaction;
+            dayType.CommandText = "SELECT EXISTS(SELECT 1 FROM workdays WHERE work_date = $date);";
+            dayType.Parameters.AddWithValue("$date", FormatDate(date));
+            var isOutOfOffice = Convert.ToInt64(dayType.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
+
+            if (isOutOfOffice && system == TransferSystem.MyWork)
+            {
+                return false;
+            }
+        }
+
         if (confirmed)
         {
             using var total = connection.CreateCommand();
@@ -217,6 +406,145 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             return entries.AsReadOnly();
         }, cancellationToken);
 
+    public Task<WorkdaySnapshot> ReadDayAsync(DateOnly date, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction(deferred: true);
+            var day = ReadDay(connection, transaction, date);
+            transaction.Commit();
+
+            return day;
+        }, cancellationToken);
+
+    public Task<WorkdayChangeResult> MarkOutOfOfficeAsync(DateOnly date, WorkdaySnapshot expected,
+        Guid selectedWorkItemId, CancellationToken cancellationToken = default) => ExecuteAsync(connection =>
+    {
+        using var transaction = connection.BeginTransaction();
+        var current = ReadDay(connection, transaction, date);
+
+        if (!SameSnapshot(current, expected))
+        {
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.StateChanged);
+        }
+
+        using var selection = connection.CreateCommand();
+        selection.Transaction = transaction;
+        selection.CommandText = "SELECT work_item_id FROM out_of_office_selection WHERE id = 1;";
+        var selectedId = selection.ExecuteScalar() as string;
+
+        if (!Guid.TryParse(selectedId, out var currentSelection) || currentSelection != selectedWorkItemId)
+        {
+            return WorkdayChangeResult.Failure(selectedId is null
+                ? WorkdayChangeFailure.NoWorkItemSelected
+                : WorkdayChangeFailure.WorkItemChanged);
+        }
+
+        using var itemCommand = connection.CreateCommand();
+        itemCommand.Transaction = transaction;
+        itemCommand.CommandText = "SELECT jira_id, title FROM jira_work_items WHERE work_item_id = $id;";
+        itemCommand.Parameters.AddWithValue("$id", selectedWorkItemId.ToString("D"));
+        using var itemReader = itemCommand.ExecuteReader();
+
+        if (!itemReader.Read())
+        {
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.WorkItemChanged);
+        }
+
+        var jiraId = itemReader.GetString(0);
+        var title = itemReader.GetString(1);
+        itemReader.Close();
+
+        using (var remove = connection.CreateCommand())
+        {
+            remove.Transaction = transaction;
+            remove.CommandText = "DELETE FROM work_entries WHERE work_date = $date;";
+            remove.Parameters.AddWithValue("$date", FormatDate(date));
+            remove.ExecuteNonQuery();
+        }
+
+        using (var add = connection.CreateCommand())
+        {
+            add.Transaction = transaction;
+            add.CommandText = "INSERT INTO work_entries(entry_id, work_date, jira_id, title, description, duration_minutes) VALUES($id, $date, $jira, $title, '', $minutes);";
+            add.Parameters.AddWithValue("$id", Guid.NewGuid().ToString("D"));
+            add.Parameters.AddWithValue("$date", FormatDate(date));
+            add.Parameters.AddWithValue("$jira", jiraId);
+            add.Parameters.AddWithValue("$title", title);
+            add.Parameters.AddWithValue("$minutes", WorkdayTotals.TargetMinutes);
+            add.ExecuteNonQuery();
+        }
+
+        using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = transaction;
+            mark.CommandText = "INSERT INTO workdays(work_date, day_type) VALUES($date, 'OutOfOffice') ON CONFLICT(work_date) DO UPDATE SET day_type = excluded.day_type;";
+            mark.Parameters.AddWithValue("$date", FormatDate(date));
+            mark.ExecuteNonQuery();
+        }
+
+        EntryChanged(connection, transaction, date);
+        transaction.Commit();
+
+        return WorkdayChangeResult.Success();
+    }, cancellationToken);
+
+    public Task<WorkdayChangeResult> ReturnToOrdinaryAsync(DateOnly date, WorkdaySnapshot expected,
+        CancellationToken cancellationToken = default) => ExecuteAsync(connection =>
+    {
+        using var transaction = connection.BeginTransaction();
+        var current = ReadDay(connection, transaction, date);
+
+        if (!SameSnapshot(current, expected))
+        {
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.StateChanged);
+        }
+
+        if (current.Type != WorkdayType.OutOfOffice)
+        {
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.StateChanged);
+        }
+
+        using (var remove = connection.CreateCommand())
+        {
+            remove.Transaction = transaction;
+            remove.CommandText = "DELETE FROM work_entries WHERE work_date = $date; DELETE FROM workdays WHERE work_date = $date;";
+            remove.Parameters.AddWithValue("$date", FormatDate(date));
+            remove.ExecuteNonQuery();
+        }
+
+        EntryChanged(connection, transaction, date);
+        transaction.Commit();
+
+        return WorkdayChangeResult.Success();
+    }, cancellationToken);
+
+    private static WorkdaySnapshot ReadDay(SqliteConnection connection, SqliteTransaction transaction, DateOnly date)
+    {
+        using var type = connection.CreateCommand();
+        type.Transaction = transaction;
+        type.CommandText = "SELECT day_type FROM workdays WHERE work_date = $date;";
+        type.Parameters.AddWithValue("$date", FormatDate(date));
+        var workdayType = type.ExecuteScalar() as string;
+        var dayType = workdayType == "OutOfOffice" ? WorkdayType.OutOfOffice : WorkdayType.Ordinary;
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"SELECT {Columns} FROM work_entries WHERE work_date = $date ORDER BY creation_order;";
+        command.Parameters.AddWithValue("$date", FormatDate(date));
+        using var reader = command.ExecuteReader();
+        var entries = new List<WorkEntry>();
+
+        while (reader.Read())
+        {
+            entries.Add(ReadEntry(reader));
+        }
+
+        return new WorkdaySnapshot(date, entries.AsReadOnly(), dayType);
+    }
+
+    private static bool SameSnapshot(WorkdaySnapshot actual, WorkdaySnapshot expected) =>
+        actual.Date == expected.Date && actual.Type == expected.Type && actual.Entries.SequenceEqual(expected.Entries);
+
     public Task<WorkEntryHistoryPage> ReadHistoryAsync(DateOnly beforeExclusive, int dayLimit,
         CancellationToken cancellationToken = default)
     {
@@ -247,8 +575,8 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
             {
                 command.Transaction = transaction;
                 command.CommandText = fromInclusive.HasValue
-                    ? "SELECT DISTINCT work_date FROM work_entries WHERE work_date >= $from AND work_date < $before ORDER BY work_date DESC;"
-                    : "SELECT DISTINCT work_date FROM work_entries WHERE work_date < $before ORDER BY work_date DESC LIMIT $limit;";
+                    ? "SELECT work_date FROM (SELECT work_date FROM work_entries WHERE work_date >= $from AND work_date < $before UNION SELECT work_date FROM workdays WHERE work_date >= $from AND work_date < $before) ORDER BY work_date DESC;"
+                    : "SELECT work_date FROM (SELECT work_date FROM work_entries WHERE work_date < $before UNION SELECT work_date FROM workdays WHERE work_date < $before) ORDER BY work_date DESC LIMIT $limit;";
                 command.Parameters.AddWithValue("$before", FormatDate(beforeExclusive));
 
                 if (fromInclusive.HasValue)
@@ -285,6 +613,28 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
                 hasOlder = Convert.ToInt64(lookahead.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
             }
 
+            var outOfOfficeDates = new HashSet<DateOnly>();
+            using (var types = connection.CreateCommand())
+            {
+                types.Transaction = transaction;
+                types.CommandText = fromInclusive.HasValue
+                    ? "SELECT work_date FROM workdays WHERE work_date >= $from AND work_date < $before;"
+                    : "SELECT work_date FROM workdays WHERE work_date < $before;";
+                types.Parameters.AddWithValue("$before", FormatDate(beforeExclusive));
+
+                if (fromInclusive.HasValue)
+                {
+                    types.Parameters.AddWithValue("$from", FormatDate(fromInclusive.Value));
+                }
+
+                using var reader = types.ExecuteReader();
+
+                while (reader.Read())
+                {
+                    outOfOfficeDates.Add(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture));
+                }
+            }
+
             var days = new List<WorkdaySnapshot>();
 
             foreach (var date in dates)
@@ -303,7 +653,8 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
                     entries.Add(ReadEntry(reader));
                 }
 
-                days.Add(new WorkdaySnapshot(date, entries.AsReadOnly()));
+                days.Add(new WorkdaySnapshot(date, entries.AsReadOnly(),
+                    outOfOfficeDates.Contains(date) ? WorkdayType.OutOfOffice : WorkdayType.Ordinary));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -317,6 +668,7 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
         {
             var id = Guid.NewGuid();
             using var transaction = connection.BeginTransaction();
+            EnsureOrdinaryDay(connection, transaction, date);
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = $"""
@@ -348,6 +700,7 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
         ExecuteAsync<WorkEntry?>(connection =>
         {
             using var transaction = connection.BeginTransaction();
+            EnsureOrdinaryDay(connection, transaction, date);
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = $"""
@@ -383,6 +736,7 @@ public sealed class SqliteWorkEntryStore : IWorkEntryStore, IOutstandingDaysStor
         ExecuteAsync(connection =>
         {
             using var transaction = connection.BeginTransaction();
+            EnsureOrdinaryDay(connection, transaction, date);
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = "DELETE FROM work_entries WHERE entry_id = $id AND work_date = $date;";

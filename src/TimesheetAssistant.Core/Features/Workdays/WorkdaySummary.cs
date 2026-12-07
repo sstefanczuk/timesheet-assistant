@@ -9,7 +9,8 @@ public sealed record WorkdaySummary(
     IReadOnlyList<JiraSummaryRow> JiraRows,
     IReadOnlyList<MyWorkSummaryRow> MyWorkRows,
     int JiraTotalMinutes,
-    int MyWorkTotalMinutes)
+    int MyWorkTotalMinutes,
+    WorkdayType Type = WorkdayType.Ordinary)
 {
     public const int MyWorkAdjustmentMinutes = 48;
 
@@ -56,5 +57,27 @@ public sealed record WorkdaySummary(
 
         return new WorkdaySummary(workDate, jiraRows, myWorkRows, (int)totalMinutes,
             (int)(totalMinutes + MyWorkAdjustmentMinutes));
+    }
+
+    public static WorkdaySummary Create(WorkdaySnapshot day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+
+        if (day.Type == WorkdayType.Ordinary)
+        {
+            return Create(day.Entries);
+        }
+
+        if (day.Entries.Count != 1 || day.Entries[0].WorkDate != day.Date
+            || day.Entries[0].DurationMinutes != WorkdayTotals.TargetMinutes)
+        {
+            throw new ArgumentException("An Out of Office summary requires one 432-minute Jira item.", nameof(day));
+        }
+
+        var entry = day.Entries[0];
+
+        return new WorkdaySummary(day.Date,
+            [new JiraSummaryRow(entry.JiraId, entry.Title, entry.Description, entry.DurationMinutes)],
+            [], WorkdayTotals.TargetMinutes, 0, WorkdayType.OutOfOffice);
     }
 }

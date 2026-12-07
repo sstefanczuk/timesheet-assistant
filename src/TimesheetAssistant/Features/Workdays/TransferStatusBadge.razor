@@ -1,12 +1,23 @@
-<span class="transfer-badge @(Confirmed ? "transfer-badge-confirmed" : "transfer-badge-pending")"
+<span class="transfer-badge @(NotApplicable ? "transfer-badge-na" : Confirmed ? "transfer-badge-confirmed" : "transfer-badge-pending")"
       title="@StatusText" aria-label="@StatusText" role="img" tabindex="0">
-    <span aria-hidden="true">@(Confirmed ? "✓" : "⚠")</span>
+    @if (NotApplicable)
+    {
+        <svg class="transfer-badge-icon" aria-hidden="true" viewBox="0 0 16 16" focusable="false">
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M3.6 12.4 12.4 3.6" />
+        </svg>
+    }
+    else
+    {
+        <span aria-hidden="true">@(Confirmed ? "✓" : "⚠")</span>
+    }
     <span aria-hidden="true">@SystemName</span>
 </span>
 
 @code {
     [Parameter, EditorRequired] public string SystemName { get; set; } = string.Empty;
     [Parameter] public bool Confirmed { get; set; }
+    [Parameter] public bool NotApplicable { get; set; }
 
-    private string StatusText => $"{(Confirmed ? "Transferred" : "Not transferred")} to {SystemName}";
+    private string StatusText => NotApplicable ? $"{SystemName} not applicable" : $"{(Confirmed ? "Transferred" : "Not transferred")} to {SystemName}";
 }

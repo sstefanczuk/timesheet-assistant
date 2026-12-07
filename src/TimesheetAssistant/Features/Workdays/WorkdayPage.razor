@@ -2,7 +2,10 @@
 @implements IDisposable
 @inject WorkdayService Service
 @inject WorkEntryHistoryService HistoryService
+@inject JiraWorkItemService WorkItemService
+@inject NavigationManager Navigation
 @inject IWorkEntryStore EntryStore
+@inject IWorkdayStore DayStore
 @inject IOutstandingDaysStore OutstandingStore
 @inject ITransferStatusStore TransferStore
 @inject EntryDraft Draft
@@ -10,7 +13,7 @@
 @inject IJSRuntime JS
 
 <PageTitle>Timesheet</PageTitle>
-<div inert="@(_delete is not null)">
+<div inert="@(_delete is not null || _pendingOutOfOfficeDate.HasValue)">
 <TimesheetAssistant.Components.PageHeader Title="Timesheet" />
 
 <div class="toolbar">
@@ -21,6 +24,10 @@
          data-local-today="@(HistoryService.Snapshot is { } snapshot ? DateText(snapshot.LocalToday) : null)"
          data-oldest-boundary="@(HistoryService.Snapshot?.OldestLoadedBoundary is { } boundary ? DateText(boundary) : null)"
          data-history-has-older="@(HistoryService.Snapshot?.HasOlder == true ? "true" : "false")">
+    @if (_outOfOfficeError is not null)
+    {
+        <div class="alert alert-warning" role="alert">@_outOfOfficeError</div>
+    }
     @if (_busy) { <p role="status">Loading entries…</p> }
     @if (_historyError is not null)
     {
@@ -30,7 +37,10 @@
     @if (HistoryService.Snapshot is { } history)
     {
         var days = history.Days.Prepend(history.Today).Concat(_outstandingDays)
-            .GroupBy(day => day.Date).Select(group => group.OrderByDescending(day => day.Entries.Count).First())
+            .GroupBy(day => day.Date).Select(group => group
+                .OrderByDescending(day => day.Type == WorkdayType.OutOfOffice)
+                .ThenByDescending(day => day.Entries.Count)
+                .First())
             .Where(day => day.Entries.Count > 0 || _outstandingDates.Contains(day.Date)).OrderByDescending(day => day.Date).ToArray();
         @if (days.Length == 0) { <p>No entries yet. Add your first entry.</p> }
         else
@@ -51,17 +61,30 @@
                                         <span class="day-total">· Total: @DurationParser.Format(day.Totals.TotalMinutes)</span>
                                         <span class="day-balance">· @(day.Totals.ExcessMinutes > 0 ? $"Excess: {DurationParser.Format(day.Totals.ExcessMinutes)}" : $"Remaining: {DurationParser.Format(day.Totals.RemainingMinutes)}")</span>
                                         <span class="summary-separator" aria-hidden="true">·</span>
-                                        @if (_outstandingDates.Contains(day.Date))
+                                        @if (_outstandingDates.Contains(day.Date) && day.Type != WorkdayType.OutOfOffice)
                                         {
                                             <button type="button" class="btn btn-sm btn-outline-primary add-entry-button" aria-label="Add entry for @DisplayDate(day.Date)" title="Add entry for @DisplayDate(day.Date)" disabled="@_busy" @onclick="() => OpenAddForDate(day.Date)"><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" /></svg></button>
                                         }
+                                        <button type="button"
+                                                class="btn btn-sm @(day.Type == WorkdayType.OutOfOffice ? "btn-primary out-of-office-button is-active" : "btn-outline-primary out-of-office-button")"
+                                                aria-label="@(day.Type == WorkdayType.OutOfOffice ? $"Turn off Out of Office for {DisplayDate(day.Date)}" : $"Mark {DisplayDate(day.Date)} as Out of Office")"
+                                                aria-pressed="@(day.Type == WorkdayType.OutOfOffice ? "true" : "false")"
+                                                title="@(day.Type == WorkdayType.OutOfOffice ? "Out of Office" : "Mark as Out of Office")"
+                                                disabled="@(_busy || _pendingOutOfOfficeDate.HasValue)"
+                                                @onclick="() => RequestOutOfOffice(day)">
+                                            <svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 20c0-5.2 1.2-9.2 4.5-12.5M15.5 8c.3-3.1 2.5-5.1 4.3-5.5.8 2.7-.2 5.3-3.5 6.8M14.8 9.2c-2.7-2.4-5.5-2.1-7-.7 1.3 2.3 3.8 3.1 7 2.2M7 20h13M9 17h8" /></svg>
+                                            @if (day.Type == WorkdayType.OutOfOffice)
+                                            {
+                                                <span>Out of Office</span>
+                                            }
+                                        </button>
                                         <span class="summary-button-wrap" tabindex="0" title="@(day.Totals.TotalMinutes != WorkdayTotals.TargetMinutes ? $"Summaries are locked: total is {DurationParser.Format(day.Totals.TotalMinutes)}; it must be exactly 7h 12m." : null)">
                                             <button type="button" class="btn btn-sm btn-outline-primary summary-button @(day.Totals.TotalMinutes == WorkdayTotals.TargetMinutes ? "" : "summary-button-disabled")" aria-label="Summaries for @DisplayDate(day.Date)" aria-disabled="@(_busy || day.Totals.TotalMinutes != WorkdayTotals.TargetMinutes)"
                                                     @onclick="() => OpenSummaryAsync(day.Date)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2zM5 6h6M5 8h4M5 10h2" /></svg></button>
                                         </span>
                                     <span class="summary-separator" aria-hidden="true">·</span>
                                         <TransferStatusBadge SystemName="Jira" Confirmed="@GetTransferState(day.Date).Jira" />
-                                        <TransferStatusBadge SystemName="MyWork" Confirmed="@GetTransferState(day.Date).MyWork" />
+                                        <TransferStatusBadge SystemName="MyWork" Confirmed="@(GetTransferState(day.Date).MyWork ?? false)" NotApplicable="@(day.Type == WorkdayType.OutOfOffice)" />
                                     </div>
                                 </th>
                             </tr>
@@ -73,7 +96,7 @@
                             {
                                 <tr @key="entry.Id" data-entry-id="@entry.Id">
                                     <td class="entry-date" title="@DateText(day.Date)">@DateText(day.Date)</td><td class="entry-jira" title="@entry.JiraId">@entry.JiraId</td><td>@entry.Title</td><td class="description">@entry.Description</td><td class="entry-duration">@DurationParser.Format(entry.DurationMinutes)</td>
-                                    <td class="entry-actions"><button type="button" class="btn btn-sm btn-outline-primary icon-action" aria-label="Edit entry" title="Edit entry" disabled="@_busy" @onclick="() => OpenEdit(entry)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="m11.5 2.5 2 2-8 8-3 1 1-3zM10 4l2 2" /></svg></button> <button type="button" class="btn btn-sm btn-outline-primary duplicate-button" aria-label="Duplicate entry" title="Duplicate entry" disabled="@_busy" @onclick="() => OpenDuplicateAsync(entry)"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 1.5h7.75A1.75 1.75 0 0 1 14.5 3.25V11a1.75 1.75 0 0 1-1.75 1.75H12v-1.5h.75a.25.25 0 0 0 .25-.25V3.25A.25.25 0 0 0 12.75 3H5v.75H3.5v-.5A1.75 1.75 0 0 1 5 1.5Z"/><path d="M3.25 5A1.75 1.75 0 0 0 1.5 6.75v6A1.75 1.75 0 0 0 3.25 14.5h6A1.75 1.75 0 0 0 11 12.75v-6A1.75 1.75 0 0 0 9.25 5h-6Zm-.25 1.75a.25.25 0 0 1 .25-.25h6a.25.25 0 0 1 .25.25v6a.25.25 0 0 1-.25.25h-6a.25.25 0 0 1-.25-.25v-6Z"/></svg></button> <button type="button" class="btn btn-sm btn-outline-danger icon-action" aria-label="Delete entry" title="Delete entry" disabled="@_busy" @onclick="() => RequestDelete(entry)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.5h4V4m2 0-.6 9H4.6L4 4m2 2v5m4-5v5" /></svg></button></td>
+                                    <td class="entry-actions">@if (day.Type != WorkdayType.OutOfOffice) { <button type="button" class="btn btn-sm btn-outline-primary icon-action" aria-label="Edit entry" title="Edit entry" disabled="@_busy" @onclick="() => OpenEdit(entry)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="m11.5 2.5 2 2-8 8-3 1 1-3zM10 4l2 2" /></svg></button> <button type="button" class="btn btn-sm btn-outline-primary duplicate-button" aria-label="Duplicate entry" title="Duplicate entry" disabled="@_busy" @onclick="() => OpenDuplicateAsync(entry)"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 1.5h7.75A1.75 1.75 0 0 1 14.5 3.25V11a1.75 1.75 0 0 1-1.75 1.75H12v-1.5h.75a.25.25 0 0 0 .25-.25V3.25A.25.25 0 0 0 12.75 3H5v.75H3.5v-.5A1.75 1.75 0 0 1 5 1.5Z"/><path d="M3.25 5A1.75 1.75 0 0 0 1.5 6.75v6A1.75 1.75 0 0 0 3.25 14.5h6A1.75 1.75 0 0 0 11 12.75v-6A1.75 1.75 0 0 0 9.25 5h-6Zm-.25 1.75a.25.25 0 0 1 .25-.25h6a.25.25 0 0 1 .25.25v6a.25.25 0 0 1-.25.25h-6a.25.25 0 0 1-.25-.25v-6Z"/></svg></button> <button type="button" class="btn btn-sm btn-outline-danger icon-action" aria-label="Delete entry" title="Delete entry" disabled="@_busy" @onclick="() => RequestDelete(entry)"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.5h4V4m2 0-.6 9H4.6L4 4m2 2v5m4-5v5" /></svg></button> }</td>
                                 </tr>
                             }
                         </tbody>
@@ -107,6 +130,16 @@
 @if (_delete is not null)
 {
     <WorkdayConfirmation Title="Delete entry?" Message="@DeleteMessage" ConfirmText="Delete" Confirmed="DeleteAsync" Cancelled="CancelDelete" />
+}
+@if (_pendingOutOfOfficeDate is { } pendingDate)
+{
+    var pendingDay = _pendingOutOfOfficeDay!;
+    var markingOutOfOffice = pendingDay.Type != WorkdayType.OutOfOffice;
+    <WorkdayConfirmation Title="@(markingOutOfOffice ? "Mark day Out of Office?" : "Turn off Out of Office?")"
+                         Message="@OutOfOfficeConfirmationMessage(pendingDay, markingOutOfOffice)"
+                         ConfirmText="@(markingOutOfOffice ? "Mark Out of Office" : "Turn Off")"
+                         Confirmed="ConfirmOutOfOfficeAsync"
+                         Cancelled="CancelOutOfOffice" />
 }
 @if (_summaryDialogOpen && _summary is not null)
 {
@@ -153,6 +186,12 @@
         else
         {
             <section id="mywork-panel" role="tabpanel" aria-labelledby="mywork-tab" tabindex="0">
+                @if (_summary.Type == WorkdayType.OutOfOffice)
+                {
+                    <p>MyWork is not applicable to Out of Office days.</p>
+                }
+                else
+                {
                 <div class="table-responsive">
                     <table class="table align-middle summary-table">
                         <thead><tr><th scope="col">Work description</th><th scope="col">Time</th><th scope="col">Copy</th></tr></thead>
@@ -168,6 +207,7 @@
                         <tfoot><tr class="summary-total"><th scope="row">Total</th><td>@DurationParser.Format(_summary.MyWorkTotalMinutes)</td><td></td></tr></tfoot>
                     </table>
                 </div>
+                }
             </section>
         }
         <div class="transfer-preview" aria-live="polite">
@@ -178,8 +218,15 @@
             }
             else
             {
-                <TransferStatusBadge SystemName="MyWork" Confirmed="@_myWorkConfirmed" />
-                <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => SetTransferAsync(TransferSystem.MyWork, !_myWorkConfirmed)">@(_myWorkConfirmed ? "Undo MyWork confirmation" : "Confirm MyWork transfer")</button>
+                <TransferStatusBadge SystemName="MyWork" Confirmed="@_myWorkConfirmed" NotApplicable="@(_summary.Type == WorkdayType.OutOfOffice)" />
+                @if (_summary.Type == WorkdayType.OutOfOffice)
+                {
+                    <span>Not applicable</span>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => SetTransferAsync(TransferSystem.MyWork, !_myWorkConfirmed)">@(_myWorkConfirmed ? "Undo MyWork confirmation" : "Confirm MyWork transfer")</button>
+                }
             }
         </div>
         <p class="summary-copy-status" role="status" aria-live="polite">@_copyStatus</p>
@@ -199,6 +246,10 @@
     private WorkEntry? _editing;
     private bool _duplicating;
     private WorkEntry? _delete;
+    private DateOnly? _pendingOutOfOfficeDate;
+    private WorkdaySnapshot? _pendingOutOfOfficeDay;
+    private JiraWorkItem? _pendingOutOfOfficeWorkItem;
+    private string? _outOfOfficeError;
     private bool _dialogOpen;
     private bool _showDialog;
     private ElementReference _dialog;
@@ -342,7 +393,7 @@
 
             try
             {
-                _summary = WorkdaySummary.Create(snapshot.Entries);
+                _summary = WorkdaySummary.Create(snapshot);
             }
             catch (ArgumentException)
             {
@@ -362,7 +413,7 @@
 
             var transferState = GetTransferState(date);
             _jiraConfirmed = transferState.Jira;
-            _myWorkConfirmed = transferState.MyWork;
+            _myWorkConfirmed = transferState.MyWork ?? false;
             _activeSummaryTab = SummaryTab.Jira;
             _summaryDialogOpen = true;
             _showSummaryDialog = true;
@@ -424,7 +475,7 @@
             await RefreshTransfersAsync(date, date.AddDays(1));
             var status = GetTransferState(date);
             _jiraConfirmed = status.Jira;
-            _myWorkConfirmed = status.MyWork;
+            _myWorkConfirmed = status.MyWork ?? false;
             if (_outstandingStartDate is { } start && date >= start && date < Today
                 && date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
             {
@@ -558,6 +609,99 @@
     private void RequestDelete(WorkEntry entry)
     {
         _delete = entry;
+    }
+
+    private async Task RequestOutOfOffice(WorkdaySnapshot day)
+    {
+        if (_busy || _pendingOutOfOfficeDate.HasValue)
+        {
+            return;
+        }
+        _outOfOfficeError = null;
+        try
+        {
+            var current = await DayStore.ReadDayAsync(day.Date);
+            if (current.Type == WorkdayType.Ordinary)
+            {
+                _pendingOutOfOfficeWorkItem = await WorkItemService.ReadSelectedAsync();
+                if (_pendingOutOfOfficeWorkItem is null)
+                {
+                    _outOfOfficeError = "Select an Out of Office Work Item before marking a day.";
+                    Navigation.NavigateTo("/jira-work-items");
+                    return;
+                }
+            }
+            _pendingOutOfOfficeDate = day.Date;
+            _pendingOutOfOfficeDay = current;
+        }
+        catch (WorkEntryStoreException)
+        {
+            _outOfOfficeError = "Could not load the current day or selected Work Item. Check local storage access and retry.";
+        }
+    }
+
+    private string OutOfOfficeConfirmationMessage(WorkdaySnapshot day, bool markingOutOfOffice)
+    {
+        if (markingOutOfOffice && day.Entries.Count > 0)
+        {
+            return $"Marking {DisplayDate(day.Date)} as Out of Office will replace its {day.Entries.Count} existing work item(s) with {_pendingOutOfOfficeWorkItem?.JiraId} — {_pendingOutOfOfficeWorkItem?.Title}. This change cannot be undone.";
+        }
+
+        return markingOutOfOffice
+            ? $"Mark {DisplayDate(day.Date)} as Out of Office using {_pendingOutOfOfficeWorkItem?.JiraId} — {_pendingOutOfOfficeWorkItem?.Title}?"
+            : $"Turn off Out of Office for {DisplayDate(day.Date)}? The special entry will be removed and the day will start empty.";
+    }
+
+    private async Task ConfirmOutOfOfficeAsync()
+    {
+        if (_pendingOutOfOfficeDate is not { } date || _pendingOutOfOfficeDay is not { } expected || _busy)
+        {
+            return;
+        }
+        _busy = true;
+        _outOfOfficeError = null;
+        try
+        {
+            var result = expected.Type == WorkdayType.OutOfOffice
+                ? await Service.ReturnToOrdinaryAsync(date, expected)
+                : _pendingOutOfOfficeWorkItem is { } item
+                    ? await Service.MarkOutOfOfficeAsync(date, expected, item.Id)
+                    : WorkdayChangeResult.Failure(WorkdayChangeFailure.NoWorkItemSelected);
+            if (!result.IsSuccess)
+            {
+                _outOfOfficeError = result.FailureReason switch
+                {
+                    WorkdayChangeFailure.StateChanged => "This day changed after the confirmation was opened. Review the current entries and confirm again.",
+                    WorkdayChangeFailure.WorkItemChanged => "The selected Out of Office Work Item changed. Review and confirm again.",
+                    WorkdayChangeFailure.NoWorkItemSelected => "Select an Out of Office Work Item before marking a day.",
+                    _ => "Could not update this day. Check local storage access and try again."
+                };
+                _pendingOutOfOfficeDate = null;
+                _pendingOutOfOfficeDay = null;
+                _busy = false;
+                await ReadHistoryAsync(false);
+                return;
+            }
+            CancelOutOfOffice();
+            _busy = false;
+            await ReadHistoryAsync(false);
+            GlobalStatus.Show(expected.Type == WorkdayType.OutOfOffice ? "Out of Office turned off." : "Day marked Out of Office.");
+        }
+        catch (WorkEntryStoreException)
+        {
+            _outOfOfficeError = "Could not update this day. Check local storage access and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void CancelOutOfOffice()
+    {
+        _pendingOutOfOfficeDate = null;
+        _pendingOutOfOfficeDay = null;
+        _pendingOutOfOfficeWorkItem = null;
     }
     private void CancelDelete()
     {
