@@ -1,10 +1,10 @@
 ---
 change_id: settle-holiday-and-leave
 title: Rozliczenie święta lub urlopu
-status: impl_reviewed
+status: archived
 created: 2026-12-05
 updated: 2026-12-07
-archived_at: null
+archived_at: 2026-12-07T12:12:17Z
 ---
 
 ## Notes
