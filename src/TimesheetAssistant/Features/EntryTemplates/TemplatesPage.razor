@@ -1,0 +1,47 @@
+@page "/templates"
+
+<PageTitle>Templates | Timesheet Assistant</PageTitle>
+
+<TimesheetAssistant.Components.PageHeader Title="Templates" />
+
+<section class="templates-section" aria-labelledby="templates-title">
+    <div class="section-heading">
+        <h2 id="templates-title">Entry Templates</h2>
+        <p>Prepare reusable details for recurring work.</p>
+    </div>
+
+    <div class="alert alert-warning" role="status" id="templates-unavailable">
+        Template management is not available yet. Templates cannot be saved in this version.
+    </div>
+
+    <fieldset disabled aria-describedby="templates-unavailable">
+        <legend class="form-legend">New template</legend>
+        <div class="template-form">
+            <div class="form-field">
+                <label class="form-label" for="template-name">Template name</label>
+                <input id="template-name" class="form-control" autocomplete="off" />
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="template-jira">Jira ID</label>
+                <input id="template-jira" class="form-control" autocomplete="off" />
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="template-title">Item title</label>
+                <input id="template-title" class="form-control" autocomplete="off" />
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="template-description">Work description (optional)</label>
+                <input id="template-description" class="form-control" autocomplete="off" />
+            </div>
+            <div class="form-field">
+                <label class="form-label" for="template-duration">Duration</label>
+                <input id="template-duration" class="form-control" placeholder="e.g. 1h 30m" autocomplete="off" />
+            </div>
+        </div>
+        <button type="button" class="btn btn-primary">Add template</button>
+    </fieldset>
+
+    <div class="templates-empty" role="status">
+        Template list and editing will be available when template management is enabled.
+    </div>
+</section>
