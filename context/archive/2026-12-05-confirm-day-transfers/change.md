@@ -1,10 +1,10 @@
 ---
 change_id: confirm-day-transfers
 title: Confirm day transfers
-status: impl_reviewed
+status: archived
 created: 2026-12-05
 updated: 2026-12-05
-archived_at: null
+archived_at: 2026-12-05T13:54:33Z
 ---
 
 ## Notes

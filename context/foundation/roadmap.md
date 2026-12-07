@@ -177,7 +177,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Potwierdzenia dotyczą aktualnej treści całego dnia, dlatego korekta nie może pozostawić pozornego rozliczenia; stany zachowują się po restarcie.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-05: Rozliczenie święta lub urlopu
 
@@ -236,6 +236,8 @@ Wykonalność automatyzacji interfejsu na runnerze pozostaje pytaniem F-01. Decy
 ## Milestone History
 
 ## Done
+
+- **S-04: Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia.** — Archived 2026-12-05 → `context/archive/2026-12-05-confirm-day-transfers/`. Lesson: —.
 
 > Korekta 2026-12-05: autor usunął z zakresu produktu oznaczanie dni rozliczonych wcześniej poza aplikacją; zapis S-03 dostosowano do zaakceptowanego zakresu.
 
