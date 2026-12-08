@@ -1,9 +1,9 @@
 ---
 change_id: reuse-entry-templates
 title: Reuse entry templates
-status: implementing
+status: impl_reviewed
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 archived_at: null
 ---
 

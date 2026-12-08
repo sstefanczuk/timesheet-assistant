@@ -1,47 +1,204 @@
 @page "/templates"
+@inject EntryTemplateService Service
 
-<PageTitle>Templates | Timesheet Assistant</PageTitle>
-
+<PageTitle>Templates</PageTitle>
 <TimesheetAssistant.Components.PageHeader Title="Templates" />
 
-<section class="templates-section" aria-labelledby="templates-title">
+<section class="templates-section" aria-labelledby="template-form-heading" aria-busy="@_busy">
     <div class="section-heading">
-        <h2 id="templates-title">Entry Templates</h2>
-        <p>Prepare reusable details for recurring work.</p>
+        <h2 id="template-form-heading">@(_editingId is null ? "Create template" : "Edit template")</h2>
     </div>
 
-    <div class="alert alert-warning" role="status" id="templates-unavailable">
-        Template management is not available yet. Templates cannot be saved in this version.
-    </div>
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@_error</div>
+    }
+    @if (_loadError is not null)
+    {
+        <div class="alert alert-warning" role="alert">@_loadError</div>
+        <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="LoadAsync">Retry</button>
+    }
 
-    <fieldset disabled aria-describedby="templates-unavailable">
-        <legend class="form-legend">New template</legend>
-        <div class="template-form">
+    <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <fieldset class="template-form" aria-labelledby="template-form-heading" disabled="@_busy">
             <div class="form-field">
-                <label class="form-label" for="template-name">Template name</label>
-                <input id="template-name" class="form-control" autocomplete="off" />
+                <label for="template-name" class="form-label">Template name</label>
+                <input id="template-name" class="form-control" @bind="_name" @bind:event="oninput" aria-required="true" aria-invalid="@(FieldError("Name") is not null ? "true" : "false")" aria-describedby="template-name-error" />
+                <div id="template-name-error" class="text-danger" role="alert">@FieldError("Name")</div>
             </div>
             <div class="form-field">
-                <label class="form-label" for="template-jira">Jira ID</label>
-                <input id="template-jira" class="form-control" autocomplete="off" />
+                <label for="template-jira-id" class="form-label">Jira ID</label>
+                <input id="template-jira-id" class="form-control" @bind="_jiraId" @bind:event="oninput" aria-required="true" aria-invalid="@(FieldError("JiraId") is not null ? "true" : "false")" aria-describedby="template-jira-error" />
+                <div id="template-jira-error" class="text-danger" role="alert">@FieldError("JiraId")</div>
             </div>
             <div class="form-field">
-                <label class="form-label" for="template-title">Item title</label>
-                <input id="template-title" class="form-control" autocomplete="off" />
+                <label for="template-title" class="form-label">Item title</label>
+                <input id="template-title" class="form-control" @bind="_title" @bind:event="oninput" aria-required="true" aria-invalid="@(FieldError("Title") is not null ? "true" : "false")" aria-describedby="template-title-error" />
+                <div id="template-title-error" class="text-danger" role="alert">@FieldError("Title")</div>
             </div>
             <div class="form-field">
-                <label class="form-label" for="template-description">Work description (optional)</label>
-                <input id="template-description" class="form-control" autocomplete="off" />
+                <label for="template-duration" class="form-label">Duration</label>
+                <input id="template-duration" class="form-control" @bind="_duration" @bind:event="oninput" aria-required="true" aria-invalid="@(FieldError("Duration") is not null ? "true" : "false")" aria-describedby="template-duration-help template-duration-error" />
+                <div id="template-duration-help" class="form-text">For example: 1h, 30m or 6h 12m. Enter 1 minute to 24 hours.</div>
+                <div id="template-duration-error" class="text-danger" role="alert">@FieldError("Duration")</div>
             </div>
-            <div class="form-field">
-                <label class="form-label" for="template-duration">Duration</label>
-                <input id="template-duration" class="form-control" placeholder="e.g. 1h 30m" autocomplete="off" />
+            <div class="form-field template-description">
+                <label for="template-description" class="form-label">Work description (optional)</label>
+                <textarea id="template-description" class="form-control" rows="3" @bind="_description" @bind:event="oninput"></textarea>
             </div>
+        </fieldset>
+        <div class="template-actions">
+            <button type="submit" class="btn btn-primary" disabled="@_busy">@(_editingId is null ? "Create template" : "Save changes")</button>
+            @if (_editingId is not null)
+            {
+                <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="ResetForm">Cancel edit</button>
+            }
         </div>
-        <button type="button" class="btn btn-primary">Add template</button>
-    </fieldset>
-
-    <div class="templates-empty" role="status">
-        Template list and editing will be available when template management is enabled.
-    </div>
+    </form>
 </section>
+
+<section class="templates-list" aria-labelledby="saved-templates-heading" aria-busy="@_busy">
+    <h2 id="saved-templates-heading">Saved templates</h2>
+    @if (_busy && _templates.Count == 0)
+    {
+        <p role="status">Loading templates…</p>
+    }
+    else if (_templates.Count == 0)
+    {
+        <p class="templates-empty">No templates yet. Create one above to reuse its details.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th scope="col">Name</th><th scope="col">Jira ID</th><th scope="col">Item title</th><th scope="col">Work description</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var template in _templates)
+                    {
+                        <tr @key="template.Id" data-template-id="@template.Id">
+                            <th scope="row">@template.Name</th>
+                            <td>@template.JiraId</td><td>@template.Title</td><td>@template.Description</td><td>@DurationParser.Format(template.DurationMinutes)</td>
+                            <td class="template-row-actions">
+                                <button type="button" class="btn btn-sm btn-outline-primary" disabled="@_busy" @onclick="() => Edit(template)">Edit</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => RequestDelete(template)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@if (_deleteTarget is not null)
+{
+    <WorkdayConfirmation Title="Delete template?" Message="@($"Delete ‘{_deleteTarget.Name}’? This cannot be undone.")" ConfirmText="Delete" Confirmed="DeleteAsync" Cancelled="CancelDelete" />
+}
+
+@code {
+    private IReadOnlyList<EntryTemplate> _templates = [];
+    private readonly Dictionary<string, string> _fieldErrors = new(StringComparer.Ordinal);
+    private Guid? _editingId;
+    private EntryTemplate? _deleteTarget;
+    private string _name = string.Empty;
+    private string _jiraId = string.Empty;
+    private string _title = string.Empty;
+    private string _description = string.Empty;
+    private string _duration = string.Empty;
+    private string? _error;
+    private string? _loadError;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _loadError = null;
+        try
+        {
+            _templates = await Service.ReadAsync();
+        }
+        catch (WorkEntryStoreException)
+        {
+            _loadError = "Templates could not be loaded from local storage.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+        _fieldErrors.Clear();
+        try
+        {
+            var result = await Service.SaveAsync(_editingId, new EntryTemplateInput(_name, _jiraId, _title, _description, _duration));
+            if (!result.IsSuccess)
+            {
+                ApplyFailure(result);
+                return;
+            }
+
+            await LoadAsync();
+            ResetForm();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        var result = await Service.DeleteAsync(_deleteTarget.Id);
+        _deleteTarget = null;
+        if (!result.IsSuccess) _error = "The template could not be deleted. Refresh the list and try again.";
+        else await LoadAsync();
+        _busy = false;
+    }
+
+    private void Edit(EntryTemplate template)
+    {
+        _editingId = template.Id;
+        _name = template.Name;
+        _jiraId = template.JiraId;
+        _title = template.Title;
+        _description = template.Description;
+        _duration = DurationParser.Format(template.DurationMinutes);
+        _fieldErrors.Clear();
+        _error = null;
+    }
+
+    private void ResetForm()
+    {
+        _editingId = null;
+        _name = _jiraId = _title = _description = _duration = string.Empty;
+        _fieldErrors.Clear();
+        _error = null;
+    }
+
+    private void RequestDelete(EntryTemplate template) => _deleteTarget = template;
+    private void CancelDelete() => _deleteTarget = null;
+    private string? FieldError(string key) => _fieldErrors.GetValueOrDefault(key);
+
+    private void ApplyFailure(EntryTemplateResult result)
+    {
+        if (result.Errors is not null)
+            foreach (var (key, message) in result.Errors) _fieldErrors[key] = message;
+        if (result.FailureReason == EntryTemplateFailure.Storage)
+            _error = "The template could not be saved to local storage.";
+        else if (result.FailureReason == EntryTemplateFailure.NotFound)
+            _error = "This template no longer exists. Refresh the list and try again.";
+    }
+}

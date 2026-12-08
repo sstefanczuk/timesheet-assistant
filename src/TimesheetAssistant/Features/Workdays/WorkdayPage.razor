@@ -1,6 +1,7 @@
 @page "/"
 @implements IDisposable
 @inject WorkdayService Service
+@inject EntryTemplateService TemplateService
 @inject WorkEntryHistoryService HistoryService
 @inject JiraWorkItemService WorkItemService
 @inject NavigationManager Navigation
@@ -17,7 +18,7 @@
 <TimesheetAssistant.Components.PageHeader Title="Timesheet" />
 
 <div class="toolbar">
-    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="OpenAdd"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" /></svg>Add entry</button>
+    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="OpenAddAsync"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" /></svg>Add entry</button>
     <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="RefreshAsync"><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M13 5V2l-2 2a5 5 0 1 0 2 5" /></svg>Refresh</button>
 </div>
 <section aria-label="Entries" aria-busy="@(_busy ? "true" : "false")"
@@ -63,7 +64,7 @@
                                         <span class="summary-separator" aria-hidden="true">·</span>
                                         @if (_outstandingDates.Contains(day.Date) && day.Type != WorkdayType.OutOfOffice)
                                         {
-                                            <button type="button" class="btn btn-sm btn-outline-primary add-entry-button" aria-label="Add entry for @DisplayDate(day.Date)" title="Add entry for @DisplayDate(day.Date)" disabled="@_busy" @onclick="() => OpenAddForDate(day.Date)"><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" /></svg></button>
+                                            <button type="button" class="btn btn-sm btn-outline-primary add-entry-button" aria-label="Add entry for @DisplayDate(day.Date)" title="Add entry for @DisplayDate(day.Date)" disabled="@_busy" @onclick="() => OpenAddForDateAsync(day.Date)"><svg class="button-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" /></svg></button>
                                         }
                                         <button type="button"
                                                 class="btn btn-sm @(day.Type == WorkdayType.OutOfOffice ? "btn-primary out-of-office-button is-active" : "btn-outline-primary out-of-office-button")"
@@ -115,6 +116,33 @@
     <dialog @ref="_dialog" aria-labelledby="dialog-title" class="entry-dialog">
         <h2 id="dialog-title">@(_editing is null ? "Add entry" : "Edit entry")</h2>
         @if (_error is not null) { <div role="alert" class="alert alert-danger">@_error</div> }
+        @if (_editing is null && !_duplicating)
+        {
+            <section class="entry-template-picker" aria-label="Template selection" aria-busy="@_templatesLoading">
+                @if (_templateLoadError is not null)
+                {
+                    <div class="alert alert-warning" role="alert">@_templateLoadError</div>
+                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@_templatesLoading" @onclick="LoadTemplatesAsync">Retry templates</button>
+                }
+                else if (_templatesLoading)
+                {
+                    <p role="status">Loading templates…</p>
+                }
+                else if (_templates.Count == 0)
+                {
+                    <p class="entry-template-empty">No templates saved yet.</p>
+                }
+                else
+                {
+                    <div class="entry-template-badges" role="group" aria-label="Saved templates">
+                        @foreach (var template in _templates)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-primary entry-template-badge" aria-label="Use template: @template.Name" disabled="@_templatesLoading" @onclick="() => ApplyTemplate(template)">@template.Name</button>
+                        }
+                    </div>
+                }
+            </section>
+        }
         <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
             <fieldset disabled="@_busy">
                 <div class="mb-3"><label for="work-date" class="form-label">Work date</label><input id="work-date" type="date" class="form-control" value="@_form.Date" @onchange="SetDate" max="@DateText(Today)" disabled="@(_editing is not null)" aria-describedby="date-error" /><div id="date-error" class="text-danger" role="alert">@FieldError("WorkDate")</div></div>
@@ -243,6 +271,9 @@
     private string? _error;
     private IReadOnlyDictionary<string, string>? _errors;
     private EntryDraft _form = new();
+    private IReadOnlyList<EntryTemplate> _templates = [];
+    private bool _templatesLoading;
+    private string? _templateLoadError;
     private WorkEntry? _editing;
     private bool _duplicating;
     private WorkEntry? _delete;
@@ -298,20 +329,56 @@
         _form.Date = args.Value?.ToString() ?? string.Empty;
     }
 
-    private void OpenAdd()
+    private async Task OpenAddAsync()
     {
         _editing = null;
         _duplicating = false;
         _form = Draft;
         OpenDialog();
+
+        await LoadTemplatesAsync();
     }
 
-    private void OpenAddForDate(DateOnly date)
+    private async Task OpenAddForDateAsync(DateOnly date)
     {
         _editing = null;
         _duplicating = false;
         _form = new EntryDraft { Date = DateText(date) };
         OpenDialog();
+
+        await LoadTemplatesAsync();
+    }
+
+    private async Task LoadTemplatesAsync()
+    {
+        _templatesLoading = true;
+        _templateLoadError = null;
+
+        try
+        {
+            _templates = await TemplateService.ReadAsync();
+        }
+        catch (WorkEntryStoreException)
+        {
+            _templates = [];
+            _templateLoadError = "Saved templates could not be loaded. You can still add an entry manually.";
+        }
+        finally
+        {
+            _templatesLoading = false;
+        }
+    }
+
+    private void ApplyTemplate(EntryTemplate template)
+    {
+        if (_busy || _templatesLoading || _editing is not null || _duplicating)
+        {
+            return;
+        }
+
+        _form.ApplyTemplate(template);
+        _errors = null;
+        _error = null;
     }
 
     private void OpenEdit(WorkEntry entry)

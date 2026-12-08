@@ -33,6 +33,11 @@ td, th { overflow-wrap: anywhere; }
 .status-warning { color: var(--warning); }
 .entry-dialog { width: min(36rem, calc(100% - 2rem)); max-width: calc(100% - 2rem); max-height: calc(100vh - 2rem); overflow-y: auto; padding: 1.5rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .35rem; }
 .entry-dialog::backdrop { background: #000a; }
+.entry-template-picker { margin-bottom: 1.25rem; }
+.entry-template-badges { display: flex; flex-wrap: wrap; gap: .5rem; }
+.entry-template-badge { border-radius: 999px; font-weight: 400; }
+.entry-template-badge.btn-outline-primary:hover { color: var(--accent); background: transparent; border-color: var(--accent); }
+.entry-template-empty { margin: 0; color: var(--muted); }
 .summary-dialog { width: min(72rem, calc(100% - 2rem)); max-width: calc(100% - 2rem); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.5rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .35rem; }
 .summary-dialog::backdrop { background: #000a; }
 .summary-tabs { display: flex; gap: .4rem; margin: 1rem 0; border-bottom: 1px solid var(--border); }

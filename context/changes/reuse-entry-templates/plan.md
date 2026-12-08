@@ -173,30 +173,30 @@ Additive migration must handle versions 2, 3 and 4 and retain existing version-s
 
 #### Automated
 
-- [x] 1.1 Solution builds: `dotnet build TimesheetAssistant.sln`.
+- [x] 1.1 Solution builds: `dotnet build TimesheetAssistant.sln`. — c46ba1a
 
 #### Manual
 
-- [x] 1.2 Templates navigation and unavailable state render without claiming that template changes are saved.
+- [x] 1.2 Templates navigation and unavailable state render without claiming that template changes are saved. — c46ba1a
 
 ### Phase 2: Logic and storage
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj`.
-- [ ] 2.2 Targeted desktop tests pass against a published Release executable, including CRUD, restart and supported-version migration with preserved data.
+- [x] 2.1 Unit tests pass: `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj` (Release, 139 passed).
+- [x] 2.2 Targeted desktop tests pass against a published Release executable, including CRUD, restart and migrations from schema versions 2, 3 and 4 (4 passed; see `verification.md`).
 
 #### Manual
 
-- [ ] 2.3 Author confirms template management and error messages in the real application.
+- [x] 2.3 Author confirms template management and error messages in the real application.
 
 ### Phase 3: Use in entry form
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj`.
-- [ ] 3.2 Targeted desktop template-entry scenarios and smoke group pass against a published Release executable; `Category=Smoke` executes at least one test.
+- [x] 3.1 Unit tests pass: `dotnet test src/TimesheetAssistant.UnitTests/TimesheetAssistant.UnitTests.csproj` (Release, 146 passed).
+- [x] 3.2 Targeted desktop template-entry scenarios and smoke group pass against a published Release executable; `Category=Smoke` executes at least one test (4 targeted + 1 smoke passed; see `verification.md`).
 
 #### Manual
 
-- [ ] 3.3 Author confirms named badges wrap across lines, selection and editing work on a chosen day, and the saved entry remains unchanged after template changes.
+- [x] 3.3 Author confirms named badges wrap across lines, selection and editing work on a chosen day, and the saved entry remains unchanged after template changes.
