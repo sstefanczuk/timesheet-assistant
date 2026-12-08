@@ -25,3 +25,5 @@ The author confirmed the Phase 3 entry flow in the real application on 2026-12-0
 ## Final package and review verification — 2026-12-08
 
 The final Windows Release package is `artifacts/publish-0.1.0-preview.52/TimesheetAssistant.exe`. Release unit tests passed 146/146. Targeted entry-template desktop scenarios passed 4/4 (`artifacts/desktop-ui/impl-review-phase3-entry.trx`), and the desktop smoke group passed 1/1 (`artifacts/desktop-ui/impl-review-phase3-smoke.trx`). The full desktop UI suite was not run, as requested. The final package includes the last badge styling and heading/frame removal.
+
+The schema-v5 regression scenarios for Out of Office storage and work-entry history passed 4/4 against `artifacts/publish-0.1.0-preview.52/TimesheetAssistant.exe` (`artifacts/desktop-ui/focused-schema-v5-regression.trx`). The full desktop UI suite was not run.
