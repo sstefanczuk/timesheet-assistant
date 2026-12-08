@@ -1,10 +1,12 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using TimesheetAssistant.Core.Features.EntryTemplates;
 using TimesheetAssistant.Core.Features.Workdays;
 
 namespace TimesheetAssistant.Features.Workdays;
 
-public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore, ITransferStatusStore, IDisposable
+public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore, ITransferStatusStore,
+    IEntryTemplateStore, IDisposable
 {
     private const int BusyTimeoutSeconds = 5;
     private const string Columns = "entry_id, work_date, jira_id, title, description, duration_minutes, creation_order";
@@ -45,7 +47,7 @@ public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore,
                     "This database is from a previous version. Your data has not been changed. To start over, close the application, move or delete timesheet.db from the data directory, and restart the application.");
             }
 
-            if (schemaVersion is not (2 or 3 or 4))
+            if (schemaVersion is not (2 or 3 or 4 or 5))
             {
                 throw new StorageInitializationException(
                     "This database version is not supported. Your data has not been replaced. Use a compatible application version.");
@@ -81,7 +83,8 @@ public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore,
                 }
 
                 CreateOutOfOfficeTables(writable, migration);
-                SetSchemaVersion(writable, migration, 4);
+                CreateEntryTemplateTable(writable, migration);
+                SetSchemaVersion(writable, migration, 5);
                 migration.Commit();
             }
             else if (schemaVersion == 3)
@@ -91,13 +94,34 @@ public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore,
                 using var transferReader = transfers.ExecuteReader();
                 using var migration = writable.BeginTransaction();
                 CreateOutOfOfficeTables(writable, migration);
-                SetSchemaVersion(writable, migration, 4);
+                CreateEntryTemplateTable(writable, migration);
+                SetSchemaVersion(writable, migration, 5);
+                migration.Commit();
+            }
+            else if (schemaVersion == 4)
+            {
+                foreach (var statement in new[]
+                {
+                    "SELECT id, work_item_id FROM out_of_office_selection LIMIT 0;",
+                    "SELECT work_item_id, jira_id, title FROM jira_work_items LIMIT 0;",
+                    "SELECT work_date, day_type FROM workdays LIMIT 0;"
+                })
+                {
+                    using var settings = writable.CreateCommand();
+                    settings.CommandText = statement;
+                    using var settingsReader = settings.ExecuteReader();
+                }
+
+                using var migration = writable.BeginTransaction();
+                CreateEntryTemplateTable(writable, migration);
+                SetSchemaVersion(writable, migration, 5);
                 migration.Commit();
             }
             else
             {
                 foreach (var statement in new[]
                 {
+                    "SELECT template_id, name, name_key, jira_id, title, description, duration_minutes FROM entry_templates LIMIT 0;",
                     "SELECT id, work_item_id FROM out_of_office_selection LIMIT 0;",
                     "SELECT work_item_id, jira_id, title FROM jira_work_items LIMIT 0;",
                     "SELECT work_date, day_type FROM workdays LIMIT 0;"
@@ -132,8 +156,27 @@ public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore,
             """;
         command.ExecuteNonQuery();
         CreateOutOfOfficeTables(connection, transaction);
-        SetSchemaVersion(connection, transaction, 4);
+        CreateEntryTemplateTable(connection, transaction);
+        SetSchemaVersion(connection, transaction, 5);
         transaction.Commit();
+    }
+
+    private static void CreateEntryTemplateTable(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            CREATE TABLE entry_templates (
+                template_id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL CHECK(length(trim(name)) > 0 AND name = trim(name)),
+                name_key TEXT NOT NULL COLLATE BINARY UNIQUE,
+                jira_id TEXT NOT NULL CHECK(length(trim(jira_id)) > 0 AND jira_id = trim(jira_id)),
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0 AND title = trim(title)),
+                description TEXT NOT NULL DEFAULT '',
+                duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 1 AND 1440)
+            ) STRICT;
+            """;
+        command.ExecuteNonQuery();
     }
 
     private static void CreateOutOfOfficeTables(SqliteConnection connection, SqliteTransaction transaction)
@@ -259,6 +302,101 @@ public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore,
 
             return items.AsReadOnly();
         }, cancellationToken);
+
+    public Task<IReadOnlyList<EntryTemplate>> ReadTemplatesAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync<IReadOnlyList<EntryTemplate>>(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT template_id, name, jira_id, title, description, duration_minutes FROM entry_templates ORDER BY name_key, name COLLATE BINARY;";
+            using var reader = command.ExecuteReader();
+            var templates = new List<EntryTemplate>();
+
+            while (reader.Read())
+            {
+                templates.Add(ReadTemplate(reader));
+            }
+
+            return templates.AsReadOnly();
+        }, cancellationToken);
+
+    public Task<EntryTemplate> AddTemplateAsync(EntryTemplateValues values,
+        CancellationToken cancellationToken = default) => ExecuteAsync(connection =>
+    {
+        using var transaction = connection.BeginTransaction();
+        EnsureUniqueTemplateName(connection, transaction, values.NameKey, null);
+        var template = new EntryTemplate(Guid.NewGuid(), values.Name, values.JiraId, values.Title,
+            values.Description, values.DurationMinutes);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT INTO entry_templates(template_id, name, name_key, jira_id, title, description, duration_minutes) VALUES($id, $name, $nameKey, $jira, $title, $description, $minutes);";
+        BindTemplate(command, template.Id, values);
+        command.ExecuteNonQuery();
+        transaction.Commit();
+
+        return template;
+    }, cancellationToken);
+
+    public Task<EntryTemplate?> UpdateTemplateAsync(Guid id, EntryTemplateValues values,
+        CancellationToken cancellationToken = default) => ExecuteAsync<EntryTemplate?>(connection =>
+    {
+        using var transaction = connection.BeginTransaction();
+        using var exists = connection.CreateCommand();
+        exists.Transaction = transaction;
+        exists.CommandText = "SELECT EXISTS(SELECT 1 FROM entry_templates WHERE template_id = $id);";
+        exists.Parameters.AddWithValue("$id", id.ToString("D"));
+
+        if (Convert.ToInt64(exists.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+        {
+            return null;
+        }
+
+        EnsureUniqueTemplateName(connection, transaction, values.NameKey, id);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE entry_templates SET name = $name, name_key = $nameKey, jira_id = $jira, title = $title, description = $description, duration_minutes = $minutes WHERE template_id = $id;";
+        BindTemplate(command, id, values);
+        command.ExecuteNonQuery();
+        transaction.Commit();
+
+        return new EntryTemplate(id, values.Name, values.JiraId, values.Title, values.Description,
+            values.DurationMinutes);
+    }, cancellationToken);
+
+    public Task<bool> DeleteTemplateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM entry_templates WHERE template_id = $id;";
+            command.Parameters.AddWithValue("$id", id.ToString("D"));
+
+            return command.ExecuteNonQuery() == 1;
+        }, cancellationToken);
+
+    private static void EnsureUniqueTemplateName(SqliteConnection connection, SqliteTransaction transaction,
+        string nameKey, Guid? excludedId)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM entry_templates WHERE name_key = $nameKey AND ($excludedId IS NULL OR template_id <> $excludedId));";
+        command.Parameters.AddWithValue("$nameKey", nameKey);
+        command.Parameters.AddWithValue("$excludedId", excludedId.HasValue ? excludedId.Value.ToString("D") : DBNull.Value);
+
+        if (Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 0)
+        {
+            throw new EntryTemplateDuplicateNameException();
+        }
+    }
+
+    private static void BindTemplate(SqliteCommand command, Guid id, EntryTemplateValues values)
+    {
+        command.Parameters.AddWithValue("$id", id.ToString("D"));
+        command.Parameters.AddWithValue("$name", values.Name);
+        command.Parameters.AddWithValue("$nameKey", values.NameKey);
+        command.Parameters.AddWithValue("$jira", values.JiraId);
+        command.Parameters.AddWithValue("$title", values.Title);
+        command.Parameters.AddWithValue("$description", values.Description);
+        command.Parameters.AddWithValue("$minutes", values.DurationMinutes);
+    }
 
     public Task<Guid?> ReadSelectedWorkItemIdAsync(CancellationToken cancellationToken = default) =>
         ExecuteAsync<Guid?>(connection =>
@@ -821,6 +959,10 @@ public sealed class SqliteWorkEntryStore : IWorkdayStore, IOutstandingDaysStore,
             DateOnly.ParseExact(reader.GetString(1), "yyyy-MM-dd", CultureInfo.InvariantCulture),
             reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt32(5), reader.GetInt64(6));
     }
+
+    private static EntryTemplate ReadTemplate(SqliteDataReader reader) =>
+        new(Guid.ParseExact(reader.GetString(0), "D"), reader.GetString(1), reader.GetString(2),
+            reader.GetString(3), reader.GetString(4), reader.GetInt32(5));
 
     private static string FormatDate(DateOnly date)
     {

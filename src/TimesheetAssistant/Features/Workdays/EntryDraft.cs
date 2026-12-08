@@ -1,3 +1,6 @@
+using TimesheetAssistant.Core.Features.EntryTemplates;
+using TimesheetAssistant.Core.Features.Workdays;
+
 namespace TimesheetAssistant.Features.Workdays;
 
 public sealed class EntryDraft
@@ -7,6 +10,14 @@ public sealed class EntryDraft
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string Duration { get; set; } = string.Empty;
+
+    public void ApplyTemplate(EntryTemplate template)
+    {
+        JiraId = template.JiraId;
+        Title = template.Title;
+        Description = template.Description;
+        Duration = DurationParser.Format(template.DurationMinutes);
+    }
 
     public void Clear()
     {

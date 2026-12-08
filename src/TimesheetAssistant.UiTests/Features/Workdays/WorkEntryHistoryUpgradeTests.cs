@@ -77,7 +77,7 @@ public sealed class WorkEntryHistoryUpgradeTests
             verify.CommandText = "SELECT (SELECT user_version FROM pragma_user_version), (SELECT start_date FROM outstanding_tracking), (SELECT description FROM work_entries WHERE jira_id = 'MIG-1');";
             using var reader = verify.ExecuteReader();
             Assert.True(reader.Read());
-            Assert.Equal(4L, reader.GetInt64(0));
+            Assert.Equal(5L, reader.GetInt64(0));
             Assert.Equal(dateText, reader.GetString(1));
             Assert.Equal("Preserved", reader.GetString(2));
         });
@@ -113,7 +113,7 @@ public sealed class WorkEntryHistoryUpgradeTests
             check.Open();
             using var version = check.CreateCommand();
             version.CommandText = "PRAGMA user_version;";
-            Assert.Equal(4L, (long)version.ExecuteScalar()!);
+            Assert.Equal(5L, (long)version.ExecuteScalar()!);
             Assert.Equal(before, SHA256.HashData(await File.ReadAllBytesAsync(archivedPath)));
         });
     }

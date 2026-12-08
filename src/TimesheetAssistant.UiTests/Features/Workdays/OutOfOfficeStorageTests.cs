@@ -68,7 +68,7 @@ public sealed class OutOfOfficeStorageTests
             Assert.Equal(0L, reader.GetInt64(0));
             Assert.Equal(0L, reader.GetInt64(1));
             Assert.True(reader.IsDBNull(2));
-            Assert.Equal(4L, reader.GetInt64(3));
+            Assert.Equal(5L, reader.GetInt64(3));
         });
     }
 
@@ -110,7 +110,7 @@ public sealed class OutOfOfficeStorageTests
             verify.Parameters.AddWithValue("$date", date.ToString("yyyy-MM-dd"));
             using var reader = verify.ExecuteReader();
             Assert.True(reader.Read());
-            Assert.Equal(4L, reader.GetInt64(0));
+            Assert.Equal(5L, reader.GetInt64(0));
             Assert.Equal(1L, reader.GetInt64(1));
             Assert.Equal(0L, reader.GetInt64(2));
             Assert.Equal("V3-1", reader.GetString(3));
