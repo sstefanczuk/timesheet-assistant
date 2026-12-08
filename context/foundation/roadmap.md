@@ -3,7 +3,7 @@ project: Timesheet Assistant
 version: 3
 status: active
 created: 2026-11-01
-updated: 2026-12-07
+updated: 2026-12-08
 prd_version: 1
 main_goal: low-complexity
 top_blocker: capacity
@@ -60,7 +60,7 @@ North star oznacza tutaj najmniejszy kompletny przepływ, który potwierdza gł�
 | S-03 | track-outstanding-days | Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli; starsze nierozliczone dni pozostają widoczne. | S-01 | FR-001, FR-002 | done |
 | S-04 | confirm-day-transfers | Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia. | S-02, S-03 | FR-005, FR-009, FR-010 | done |
 | S-05 | settle-holiday-and-leave | Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia. | S-04 | FR-003, FR-009, FR-010 | done |
-| S-06 | reuse-entry-templates | Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów. | S-01 | FR-004 | proposed |
+| S-06 | reuse-entry-templates | Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów. | S-01 | FR-004 | done |
 | F-01 | verify-desktop-ui-path | (foundation) Umożliwić automatyczne uruchomienie aplikacji i interakcję z jej interfejsem na odizolowanych danych w CI. | S-01, S-07, S-09, S-08, S-02, S-03, S-04, S-05, S-06 | US-01; Non-Functional Requirements | in-progress |
 
 ## Baseline
@@ -201,7 +201,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Wprowadzamy szablony po ręcznym zapisie; zapisany wpis musi zachować własną treść niezależną od dalszego życia szablonu.
-- **Status:** proposed
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -236,6 +236,8 @@ Wykonalność automatyzacji interfejsu na runnerze pozostaje pytaniem F-01. Decy
 ## Milestone History
 
 ## Done
+
+- **S-06: Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów.** — Archived 2026-12-08 → `context/archive/2026-12-07-reuse-entry-templates/`. Lesson: —.
 
 - **S-05: Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia.** — Archived 2026-12-07 → `context/archive/2026-12-05-settle-holiday-and-leave/`. Lesson: —.
 
