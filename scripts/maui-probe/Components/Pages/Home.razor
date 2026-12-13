@@ -4,4 +4,16 @@
 @code {
     private string _text = "maui-blazor-probe-ok";
     private void Clicked() => _text = "clicked";
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var log = Environment.GetEnvironmentVariable("MAUI_PROBE_LOG");
+            if (!string.IsNullOrEmpty(log))
+            {
+                File.AppendAllText(log, "stage=razor-after-render" + Environment.NewLine);
+            }
+        }
+    }
 }
