@@ -34,13 +34,15 @@ jobs:
           global-json-file: global.json
       - name: Build and run minimal probe
         shell: pwsh
+        working-directory: scripts/webview2-probe
         run: |
-          New-Item -ItemType Directory -Force artifacts/webview2-probe | Out-Null
-          "sha=$env:GITHUB_SHA image=$env:ImageOS version=$env:ImageVersion" | Tee-Object artifacts/webview2-probe/probe.log
-          dotnet --version 2>&1 | Tee-Object artifacts/webview2-probe/probe.log -Append
-          dotnet build scripts/webview2-probe/WebView2Probe.csproj -c Release 2>&1 | Tee-Object artifacts/webview2-probe/probe.log -Append
+          $log = Join-Path $env:GITHUB_WORKSPACE 'artifacts/webview2-probe/probe.log'
+          New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+          "sha=$env:GITHUB_SHA image=$env:ImageOS version=$env:ImageVersion" | Tee-Object $log
+          dotnet --version 2>&1 | Tee-Object $log -Append
+          dotnet build WebView2Probe.csproj -c Release 2>&1 | Tee-Object $log -Append
           if ($LASTEXITCODE -ne 0) { throw 'Probe build failed.' }
-          dotnet scripts/webview2-probe/bin/Release/net10.0-windows/WebView2Probe.dll 2>&1 | Tee-Object artifacts/webview2-probe/probe.log -Append
+          dotnet bin/Release/net10.0-windows/WebView2Probe.dll 2>&1 | Tee-Object $log -Append
           if ($LASTEXITCODE -ne 0) { throw "Probe failed: $LASTEXITCODE" }
       - name: Upload diagnostics
         if: always()
