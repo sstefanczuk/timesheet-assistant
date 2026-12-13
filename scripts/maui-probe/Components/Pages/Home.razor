@@ -1,0 +1,7 @@
+@page "/"
+<p id="result">@_text</p>
+<button id="probe-button" @onclick="Clicked">Click</button>
+@code {
+    private string _text = "maui-blazor-probe-ok";
+    private void Clicked() => _text = "clicked";
+}

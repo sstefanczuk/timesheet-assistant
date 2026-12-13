@@ -17,7 +17,7 @@ permissions:
 jobs:
   probe:
     runs-on: windows-2025
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
@@ -32,6 +32,9 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
+      - name: Install pinned MAUI workload
+        shell: pwsh
+        run: dotnet workload install maui-windows
       - name: Build and run minimal probe
         shell: pwsh
         working-directory: scripts/webview2-probe
@@ -46,6 +49,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Driver build failed.' }
           dotnet driver/bin/Release/net10.0/ProbeDriver.dll (Join-Path (Get-Location) 'bin/Release/net10.0-windows/WebView2Probe.exe') 2>&1 | Tee-Object $log -Append
           if ($LASTEXITCODE -ne 0) { throw "CDP probe failed: $LASTEXITCODE" }
+      - name: Build and run MAUI Blazor probe
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:GITHUB_WORKSPACE 'artifacts/webview2-probe/maui-probe.log'
+          dotnet publish scripts/maui-probe/MauiProbe.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -p:WindowsPackageType=None -o artifacts/maui-probe/publish 2>&1 | Tee-Object $log
+          if ($LASTEXITCODE -ne 0) { throw 'MAUI probe publish failed.' }
+          dotnet build scripts/maui-probe-driver/MauiProbeDriver.csproj -c Release 2>&1 | Tee-Object $log -Append
+          if ($LASTEXITCODE -ne 0) { throw 'MAUI probe driver build failed.' }
+          dotnet scripts/maui-probe-driver/bin/Release/net10.0/MauiProbeDriver.dll (Join-Path $env:GITHUB_WORKSPACE 'artifacts/maui-probe/publish/MauiProbe.exe') 2>&1 | Tee-Object $log -Append
+          if ($LASTEXITCODE -ne 0) { throw "MAUI probe failed: $LASTEXITCODE" }
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
