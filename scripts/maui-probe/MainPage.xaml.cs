@@ -24,6 +24,11 @@ public partial class MainPage : ContentPage
         var port = Environment.GetEnvironmentVariable("MAUI_PROBE_PORT");
         var profile = Environment.GetEnvironmentVariable("MAUI_PROBE_PROFILE");
         Log($"stage=webview-initializing port={port} profile={profile}");
+        if (string.IsNullOrEmpty(port))
+        {
+            return;
+        }
+
         if (!int.TryParse(port, out var value) || value < 1 || value > 65535 || string.IsNullOrEmpty(profile))
         {
             throw new InvalidOperationException("Probe port and profile are required.");

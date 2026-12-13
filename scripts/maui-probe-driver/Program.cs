@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Playwright;
+using TimesheetAssistant.UiTests;
 
 var listener = new TcpListener(IPAddress.Loopback, 0);
 listener.Start();
@@ -9,16 +10,18 @@ var port = ((IPEndPoint)listener.LocalEndpoint).Port;
 listener.Stop();
 var profile = Path.Combine(Path.GetTempPath(), "maui-probe-" + Guid.NewGuid().ToString("N"));
 var start = new ProcessStartInfo(Path.GetFullPath(args[0])) { UseShellExecute = false };
-start.Environment["MAUI_PROBE_PORT"] = port.ToString();
-start.Environment["MAUI_PROBE_PROFILE"] = profile;
+start.WorkingDirectory = Path.GetDirectoryName(start.FileName)!;
+start.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = $"--remote-debugging-address=127.0.0.1 --remote-debugging-port={port}";
+start.Environment["WEBVIEW2_USER_DATA_FOLDER"] = profile;
 var hostLog = Path.Combine(Path.GetTempPath(), "maui-probe-log-" + Guid.NewGuid().ToString("N") + ".txt");
 start.Environment["MAUI_PROBE_LOG"] = hostLog;
-using var process = new Process { StartInfo = start };
+using var job = new OwnedProcessJob();
+Process? process = null;
 var started = false;
 var success = false;
 try
 {
-    process.Start();
+    process = job.StartApplication(start, TimeSpan.FromSeconds(15));
     started = true;
     Console.WriteLine($"stage=process-start pid={process.Id} port={port} profile={profile}");
     using var playwright = await Playwright.CreateAsync();
@@ -52,7 +55,7 @@ try
 catch (Exception ex) { Console.Error.WriteLine($"stage=error error={ex}"); }
 finally
 {
-    if (started && !process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(); }
+    if (started) { job.Terminate(); if (process is { HasExited: false }) { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)); } }
     if (File.Exists(hostLog)) { Console.WriteLine(File.ReadAllText(hostLog)); File.Delete(hostLog); }
     Console.WriteLine("stage=process-cleanup completed=True");
     for (var attempt = 0; attempt < 20 && Directory.Exists(profile); attempt++)
@@ -62,6 +65,7 @@ finally
     }
     if (Directory.Exists(profile)) { Console.Error.WriteLine("stage=profile-cleanup success=False"); success = false; }
     else { Console.WriteLine("stage=profile-cleanup success=True"); }
+    process?.Dispose();
 }
 Console.WriteLine($"stage=driver-success value={success}");
 return success ? 0 : 1;
