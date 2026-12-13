@@ -7,8 +7,9 @@ internal static class Program
     private const string ExpectedText = "webview2-probe-ok";
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
+        var cdpPort = args.Length == 1 && int.TryParse(args[0], out var port) && port > 0 && port <= 65535 ? port : 0;
         Console.WriteLine("stage=process-start");
         ApplicationConfiguration.Initialize();
         using var form = new Form { Text = "WebView2 probe", Width = 640, Height = 480 };
@@ -34,9 +35,25 @@ internal static class Program
             {
                 profile = Path.Combine(Path.GetTempPath(), "webview2-probe-" + Guid.NewGuid().ToString("N"));
                 Console.WriteLine($"stage=profile path={profile}");
-                var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
+                var options = new CoreWebView2EnvironmentOptions();
+                if (cdpPort != 0)
+                {
+                    options.AdditionalBrowserArguments = $"--remote-debugging-address=127.0.0.1 --remote-debugging-port={cdpPort}";
+                }
+
+                var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile, options: options);
                 Console.WriteLine($"stage=runtime version={environment.BrowserVersionString}");
                 await webView.EnsureCoreWebView2Async(environment);
+                webView.CoreWebView2.WebMessageReceived += async (_, e) =>
+                {
+                    if (e.TryGetWebMessageAsString() == "playwright-clicked")
+                    {
+                        Console.WriteLine("stage=host-message actual=playwright-clicked");
+                        result = 0;
+                        await Task.Delay(500);
+                        form.Close();
+                    }
+                };
                 webView.CoreWebView2.NavigationCompleted += async (_, e) =>
                 {
                     Console.WriteLine($"stage=navigation success={e.IsSuccess} error={e.WebErrorStatus}");
@@ -63,16 +80,23 @@ internal static class Program
                             return;
                         }
 
-                        result = 0;
-                        Console.WriteLine("stage=success");
-                        form.Close();
+                        if (cdpPort == 0)
+                        {
+                            result = 0;
+                            Console.WriteLine("stage=success");
+                            form.Close();
+                        }
+                        else
+                        {
+                            Console.WriteLine($"stage=ready cdp-port={cdpPort}");
+                        }
                     }
                     catch (Exception ex)
                     {
                         Fail("dom", ex.ToString());
                     }
                 };
-                webView.NavigateToString($"<!doctype html><html><body><p id='result'>{ExpectedText}</p></body></html>");
+                webView.NavigateToString($"<!doctype html><html><body><p id='result'>{ExpectedText}</p><button id='probe-button' onclick=\"document.getElementById('result').textContent='clicked'\">Click</button></body></html>");
             }
             catch (Exception ex)
             {
