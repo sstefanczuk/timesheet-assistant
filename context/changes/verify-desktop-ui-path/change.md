@@ -1,9 +1,9 @@
 ---
 change_id: verify-desktop-ui-path
 title: Sprawdzalna ścieżka uruchomienia aplikacji
-status: implementing
+status: done
 created: 2026-11-02
-updated: 2026-11-11
+updated: 2026-12-17
 archived_at: null
 ---
 
@@ -77,7 +77,7 @@ F-01 z roadmapy M-1. Plan przygotowany z umiejętnością 10x-plan po uzgodnieni
 - Private-job lifecycle diagnostic https://github.com/sstefanczuk/timesheet-assistant/actions/runs/42478365625 observed WebView2 PIDs 2036 and 8520 exit naturally with `0x80000003` before cleanup, while the application remained alive. Only IDs returned by the private job were observed; retained handles and membership revalidation prevent PID reuse from selecting an unrelated process. The observation establishes a browser-process failure, not merely an HTTP/proxy error, without establishing the exact failed Chromium check.
 - Renewed correction 2 changes only token flags from `LUA_TOKEN | DISABLE_MAX_PRIVILEGE` to `LUA_TOKEN`, retaining medium-integrity and non-elevation verification, private environment and suspended/job-owned launch. The additional flag disables every privilege except SeChangeNotify, beyond the standard LUA baseline. Its removal is a targeted hypothesis informed by browser failure and the documented token semantics, not yet a confirmed cause. Diagnostic probe: https://github.com/sstefanczuk/timesheet-assistant/actions/runs/42478620859. Local Release build passed with zero warnings/errors and the real desktop test passed (`phase3-lua-local.trx`).
 - The diagnostic-only LUA baseline probe also failed: owned WebView2 PID 2912 exited naturally with `0x80000003` before cleanup. The older package's result is not used as final acceptance evidence. Full current-publication checks of this last correction are https://github.com/sstefanczuk/timesheet-assistant/actions/runs/42478901525 and https://github.com/sstefanczuk/timesheet-assistant/actions/runs/42478904280, snapshots `f0eee0653f9ce0d63bfb0696341444029ade6e30` and `68ce060343c65766067fc92d8500b6b237355d5d`. No further implementation correction remains in the renewed budget.
-- The final current-publication normal run failed: owned WebView2 PIDs 2916 and 5788 exited naturally with `0x80000003` before cleanup, while the application remained alive. Discovery timed out at the unchanged 60-second limit. TRX, WebView2 and own-job lifecycle logs were retained with three-day expiry; cleanup completed and release inputs/release were skipped. The exact native module/check remains unknown. Local Release build, desktop interaction (one test), actionlint and whitespace checks passed. Phase 3 remains unaccepted with its Progress rows unchecked and `status: implementing`; no phase commit or staging is permitted while its CI gate fails.
+- The final current-publication normal run failed: owned WebView2 PIDs 2916 and 5788 exited naturally with `0x80000003` before cleanup, while the application remained alive. Discovery timed out at the unchanged 60-second limit. TRX, WebView2 and own-job lifecycle logs were retained with three-day expiry; cleanup completed and release inputs/release were skipped. The exact native module/check remains unknown. Local Release build, desktop interaction (one test), actionlint and whitespace checks passed. Phase 3 remains unaccepted with its Progress rows unchecked and `status: done`; no phase commit or staging is permitted while its CI gate fails.
 - The final negative run also failed before assertions: owned WebView2 PIDs 1512 and 7360 exited with `0x80000003` before cleanup. Diagnostic upload and cleanup succeeded; release-input upload and the otherwise eligible inert release sentinel were skipped. Downloaded evidence from both final runs is in ignored `artifacts/phase3-ci/renewed-final-success-diagnostics/` and `renewed-final-failure-diagnostics/`. The renewed two-correction limit is exhausted. The next recommended step is a plan to identify the native crashing module/check or stack on the same hosted runner, rather than another ungrounded connection change. No current Progress row was marked complete, no staging/phase commit occurred, and unrelated `.agents/` and course-instruction edits remain preserved.
 
 ## Native diagnosis handoff — 2026-11-09
@@ -98,3 +98,7 @@ F-01 z roadmapy M-1. Plan przygotowany z umiejętnością 10x-plan po uzgodnieni
 - Roadmap v3 removes F-01 as a prerequisite of S-01. Product slices S-01–S-08 may be planned, implemented and accepted using local unit tests and real desktop UI tests, with evidence recorded per change. The existing successful local Counter smoke is infrastructure evidence, not proof of persistence or future features; S-01 must add isolated-storage save/restart/read scenarios.
 - Keep F-01 as the same unfinished item and resume its remaining CI work after all product slices, before closing M-1. No duplicate CI item is created. Its new prerequisites encode the agreed resumption order, not a rollback of phases 1–2. On resumption, update phase 3 scenarios for the then-current application instead of relying on the temporary Counter page.
 - The earlier deferral entry records the state before this dependency decision. F-01 remains `implementing`, Progress 3.1–3.3 remains unchecked, and no new experiment or increased budget is authorized. The [resumption guide](resume.md) retains the workflow checkpoint and diagnostic evidence.
+
+## Closure — 2026-12-17
+
+User closed F-01 with the desktop CI blocker accepted. Local desktop UI verification remains the replacement; successful desktop CI and a controlled release-blocking assertion failure were not demonstrated. Upstream issue: https://github.com/dotnet/maui/issues/41971. Evidence: [first-probe.md](first-probe.md).
