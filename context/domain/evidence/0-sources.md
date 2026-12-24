@@ -1,0 +1,1 @@
+00f5eb7, clean. Windows .NET MAUI Blazor; src/TimesheetAssistant.Core/Features (services, types, ports), src/TimesheetAssistant/Features (Razor, SQLite), src/TimesheetAssistant.{UnitTests,UiTests} (tests). Exclude scripts (probe), inactive platforms.
