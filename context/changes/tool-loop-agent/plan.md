@@ -154,20 +154,20 @@ No consumer or data migration. To roll back phase 2, restore phase 1 generation 
 
 #### Automated
 
-- [x] 1.1 Run `npm run typecheck` against extracted modules.
-- [x] 1.2 Run `npm test` with existing and new contract cases passing.
+- [x] 1.1 Run `npm run typecheck` against extracted modules. — 9f8285c
+- [x] 1.2 Run `npm test` with existing and new contract cases passing. — 9f8285c
 
 #### Manual
 
-- [x] 1.3 Compare extracted instructions and Codex settings with the original; no policy or default changes.
+- [x] 1.3 Compare extracted instructions and Codex settings with the original; no policy or default changes. — 9f8285c
 
 ### Phase 2: Expose the reusable agent
 
 #### Automated
 
-- [ ] 2.1 Run `npm run typecheck` after migrating to ToolLoopAgent.
-- [ ] 2.2 Run `npm test` offline including compiled imports, isolated repeated calls and wrapper parity.
+- [x] 2.1 Run `npm run typecheck` after migrating to ToolLoopAgent.
+- [x] 2.2 Run `npm test` offline including compiled imports, isolated repeated calls and wrapper parity.
 
 #### Manual
 
-- [ ] 2.3 Inspect dist/index.d.ts and re-exports for typed Review output and confirm no evaluation setup or dependency changes.
+- [x] 2.3 Inspect dist/index.d.ts and re-exports for typed Review output and confirm no evaluation setup or dependency changes.
