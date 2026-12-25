@@ -165,9 +165,9 @@ No consumer or data migration. To roll back phase 2, restore phase 1 generation 
 
 #### Automated
 
-- [x] 2.1 Run `npm run typecheck` after migrating to ToolLoopAgent.
-- [x] 2.2 Run `npm test` offline including compiled imports, isolated repeated calls and wrapper parity.
+- [x] 2.1 Run `npm run typecheck` after migrating to ToolLoopAgent. — 55b04a1
+- [x] 2.2 Run `npm test` offline including compiled imports, isolated repeated calls and wrapper parity. — 55b04a1
 
 #### Manual
 
-- [x] 2.3 Inspect dist/index.d.ts and re-exports for typed Review output and confirm no evaluation setup or dependency changes.
+- [x] 2.3 Inspect dist/index.d.ts and re-exports for typed Review output and confirm no evaluation setup or dependency changes. — 55b04a1
