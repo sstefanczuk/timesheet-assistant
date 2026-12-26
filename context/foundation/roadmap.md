@@ -1,15 +1,15 @@
 ---
 project: Timesheet Assistant
-version: 3
+version: 4
 status: active
 created: 2026-11-01
-updated: 2026-11-28
+updated: 2026-12-17
 prd_version: 1
 main_goal: low-complexity
 top_blocker: capacity
 milestone_id: daily-local-settlement
 milestone_seq: 1
-milestone_status: open
+milestone_status: done
 ---
 
 # Roadmap: Timesheet Assistant
@@ -20,13 +20,13 @@ milestone_status: open
 
 ## Milestone
 
-**M-1: Lokalne rozliczenie dnia dla Jiry i MyWork** — Status: open
+**M-1: Lokalne rozliczenie dnia dla Jiry i MyWork** — Status: done
 
 - **Approval:** Użytkownik zatwierdził roadmapę w wersji 2 dnia 2026-11-02, z przepływem: ostatnie wpisy → kopiowanie na dzisiaj lub dodanie od zera → podsumowania Jiry i MyWork.
-- **Sequencing decision — 2026-11-11:** Rozwijać funkcje z lokalną weryfikacją UI, bez zależności od zakończenia desktopowego CI. Zachować F-01 jako istniejący element do wznowienia po wszystkich wycinkach produktowych, przed zamknięciem M-1; bez osobnego, dublującego zadania CI.
+- **Sequencing decision — 2026-11-11:** Rozwijać funkcje z lokalną weryfikacją UI, bez zależności od zakończenia desktopowego CI. Zachowano F-01 do powrotu po wycinkach produktowych; decyzja z 2026-12-17 zastępuje wymóg ukończenia CI przed zamknięciem M-1.
 - **Intent:** Dostarczyć lokalny przepływ od zapisania pracy przez poprawne podsumowania do potwierdzenia ręcznego przeniesienia. Objąć również zaległości, nieobecności i ponowne wykorzystanie wpisów wymagane przez MVP.
 - **Source materials:** `context/foundation/prd.md` (v1); pomocniczo tech-stack.md, shape-notes.md, infrastructure.md i dokument wykonania wdrożenia.
-- **Done when:** every F-NN and S-NN below is `done`. Dowody odbioru muszą obejmować US-01, zachowanie wpisów po ponownym uruchomieniu oraz zasady zaległości i potwierdzeń. F-01 nie blokuje rozwoju ani lokalnego odbioru wycinków produktowych, ale pozostaje wymaganą końcową bramką desktopowego CI przed zamknięciem M-1. Sama ponowna próba CI nie oznacza spełnienia tej bramki. Kryterium produktu dotyczące tygodnia codziennego używania pozostaje osobną walidacją autora; ukończenie implementacji samo go nie potwierdza.
+- **Done when:** Autor zaakceptował lokalną weryfikację UI zamiast bramki desktopowego CI. Wycinki produktowe ukończone. Autor potwierdził ukończenie tygodniowego używania aplikacji w realnej pracy; zgodność czystego urządzenia pozostaje niepotwierdzona.
 - **Scope anchors:** US-01, FR-001–FR-011.
 - **Sequencing:** Użytkownik wybrał prostotę rozwiązania, przepływ: ostatnie wpisy po otwarciu aplikacji → kopiowanie na dzisiaj lub dodanie od zera → podsumowania US-01 jako pierwszy dowód wartości i ograniczoną dostępność jako główne ograniczenie. Zalecana jest jedna aktywna zmiana naraz; możliwości równoległej pracy są informacją o zależnościach.
 - **Investment:** Najwięcej uwagi wymaga trwałość danych i poprawność przeliczeń wskazana w kryteriach sukcesu oraz wymaganiach niefunkcjonalnych. Interfejs, brak osobnego serwera i istniejąca dystrybucja pozostają proste. Szczegóły techniczne rozstrzyga plan danej zmiany.
@@ -46,7 +46,7 @@ North star oznacza tutaj najmniejszy kompletny przepływ, który potwierdza gł�
 - Każdy S-NN wymaga lokalnych testów odpowiednich do zmiany: reguły domenowe w testach jednostkowych, a przepływy użytkownika przez rzeczywistą opublikowaną aplikację w testach UI. Zachować dowody wykonania przy danej zmianie. Wcześniejsze przejście testu startera nie jest dowodem działania nowej funkcji.
 - Od S-01 wymagane są odizolowane dane oraz jawny scenariusz zapis → zamknięcie → ponowne uruchomienie → odczyt. Późniejsze funkcje rozszerzają testy rzeczywistych przepływów. Regresja lokalnego UI blokuje odbiór danej funkcji.
 - CI nadal buduje, uruchamia testy jednostkowe i pakuje aplikację. Desktopowe UI jest tymczasowo weryfikowane lokalnie; zielony build CI nie potwierdza tych przepływów. Dotychczasowy kanał technicznych podglądów nie stanowi odbioru MVP.
-- Po ukończeniu S-01–S-08 wznowić F-01 i uzyskać dowód udanego testu UI oraz kontrolowanej awarii blokującej wydanie. Stan, zachowana gałąź i zalecany pierwszy krok są w [notatce powrotu do F-01](../changes/verify-desktop-ui-path/resume.md). Zmiana kolejności nie zezwala na nowe runy CI, zwiększenie limitów diagnozy ani uznanie F-01 za ukończone.
+- Decyzja autora 2026-12-17: F-01 zamknięte z zaakceptowaną blokadą desktopowego CI; testy UI pozostają lokalne. [Zgłoszenie MAUI #41971](https://github.com/dotnet/maui/issues/41971).
 
 ## At a glance
 
@@ -57,11 +57,11 @@ North star oznacza tutaj najmniejszy kompletny przepływ, który potwierdza gł�
 | S-09 | redesign-entry-experience | Użytkownik przegląda dzisiejsze i wcześniejsze wpisy we wspólnej tabeli oraz dodaje i edytuje wpisy w formularzu; decyzja S-09 z 2026-11-21 zachowuje dzisiaj jako dzień w toku. | S-07 | FR-002, FR-006; Non-Functional Requirements | done |
 | S-08 | copy-earlier-day-entries | Użytkownik może powielić pojedynczy wpis przez dostępny przy nim przycisk; aplikacja otwiera ten sam formularz Add entry z danymi źródłowymi i najwcześniejszą późniejszą niepełną datą roboczą (poniedziałek–piątek) do dziś. Użytkownik może edytować kopię przed zapisem; zapis tworzy niezależny wpis, a anulowanie nie zapisuje zmian. | S-09 | FR-006 | done |
 | S-02 | prepare-dual-system-summaries | Użytkownik może otworzyć osobne podsumowania kompletnego dnia i kopiować teksty do Jiry i MyWork; dodatkowe 48 min otrzymuje najdłuższy pojedynczy wpis, przy remisie pierwszy zapisany. | S-08 | US-01, FR-007, FR-008 | done |
-| S-03 | track-outstanding-days | Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli oraz oznaczyć dzień rozliczony wcześniej bez odtwarzania wpisów; starsze nierozliczone dni pozostają widoczne. | S-01 | FR-001, FR-002 | proposed |
-| S-04 | confirm-day-transfers | Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia. | S-02, S-03 | FR-005, FR-009, FR-010 | proposed |
-| S-05 | settle-holiday-and-leave | Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia. | S-04 | FR-003, FR-009, FR-010 | proposed |
-| S-06 | reuse-entry-templates | Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów. | S-01 | FR-004 | proposed |
-| F-01 | verify-desktop-ui-path | (foundation) Umożliwić automatyczne uruchomienie aplikacji i interakcję z jej interfejsem na odizolowanych danych w CI. | S-01, S-07, S-09, S-08, S-02, S-03, S-04, S-05, S-06 | US-01; Non-Functional Requirements | in-progress |
+| S-03 | track-outstanding-days | Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli; starsze nierozliczone dni pozostają widoczne. | S-01 | FR-001, FR-002 | done |
+| S-04 | confirm-day-transfers | Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia. | S-02, S-03 | FR-005, FR-009, FR-010 | done |
+| S-05 | settle-holiday-and-leave | Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia. | S-04 | FR-003, FR-009, FR-010 | done |
+| S-06 | reuse-entry-templates | Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów. | S-01 | FR-004 | done |
+| F-01 | verify-desktop-ui-path | (foundation) Lokalne testy UI; desktopowe CI zablokowane i zgłoszone do MAUI. | S-01, S-07, S-09, S-08, S-02, S-03, S-04, S-05, S-06 | US-01; Non-Functional Requirements | done |
 
 ## Baseline
 
@@ -80,18 +80,12 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 
 ### F-01: Sprawdzalna ścieżka uruchomienia aplikacji
 
-- **Powrót do pracy:** [Stan F-01 i zachowana gałąź workflow](../changes/verify-desktop-ui-path/resume.md) — desktopowe CI odłożone 2026-11-11; F-01 pozostaje nieukończone.
-- **Outcome:** (foundation) Umożliwić automatyczne uruchomienie aplikacji i interakcję z jej interfejsem na odizolowanych danych w CI.
+- **Outcome:** Lokalna automatyzacja rzeczywistej aplikacji na odizolowanych danych; pierwotna bramka desktopowego CI nie działa i została wyłączona z warunków zamknięcia przez autora.
 - **Change ID:** verify-desktop-ui-path
 - **PRD refs:** US-01; Non-Functional Requirements
-- **Unlocks:** Końcowa weryfikacja rzeczywistych przepływów S-01–S-08 w CI i zamknięcie M-1. Lokalna ścieżka UI z faz 1–2 jest już dostępna i pozwala rozwijać oraz odbierać funkcje przed dokończeniem F-01.
-- **Prerequisites:** S-01, S-07, S-09, S-08, S-02, S-03, S-04, S-05, S-06
-- **Parallel with:** —
-- **Blockers:** —
-- **Unknowns:** Przyczyna awarii środowiska UI na runnerze pozostaje nierozstrzygnięta. — Owner: autor z agentem. Block: no dla planowania funkcji; wynik musi zostać rozstrzygnięty przy dokończeniu F-01.
-- **Risk:** Przeniesienie weryfikacji na komputer autora opóźnia wykrywanie różnic środowiska CI. Przy wznowieniu sprawdzić aktualne przepływy produktu zamiast usuniętego scenariusza startera i jawnie zaktualizować plan fazy 3. Obecne statusy i dowody nie oznaczają akceptacji desktopowego CI.
-- **Return condition:** Po ukończeniu wszystkich wycinków produktowych, przed zamknięciem M-1. Powyższe Prerequisites określają uzgodnioną kolejność wznowienia pozostałej części F-01; zachowujemy historię rozpoczętej pracy i status `in-progress`.
-- **Status:** in-progress
+- **Decision:** Zamknięto 2026-12-17 z zaakceptowaną blokadą. [Zgłoszenie MAUI #41971](https://github.com/dotnet/maui/issues/41971); [dowody prób](../changes/verify-desktop-ui-path/first-probe.md).
+- **Risk:** Testy UI uruchamiane są lokalnie; zielony build CI nie potwierdza działania desktopu. Brak dowodu udanego UI w CI i kontrolowanej awarii blokującej wydanie.
+- **Status:** done
 
 ## Slices
 
@@ -157,7 +151,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 
 ### S-03: Wybór zaległego dnia
 
-- **Outcome:** Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli oraz oznaczyć dzień rozliczony wcześniej bez odtwarzania wpisów; starsze nierozliczone dni pozostają widoczne.
+- **Outcome:** Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli; starsze nierozliczone dni pozostają widoczne.
 - **Change ID:** track-outstanding-days
 - **PRD refs:** FR-001, FR-002
 - **Prerequisites:** S-01
@@ -165,11 +159,11 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Przesunięcie okna poprzedniego i aktualnego tygodnia nie może usuwać starszych zaległości; samo zapisanie pełnego dnia nie zamyka zaległości.
-- **Status:** proposed
+- **Status:** done
 
 ### S-04: Potwierdzanie przeniesienia i korekty
 
-- **Outcome:** Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia.
+- **Outcome:** Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia.
 - **Change ID:** confirm-day-transfers
 - **PRD refs:** FR-005, FR-009, FR-010
 - **Prerequisites:** S-02, S-03
@@ -177,7 +171,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Potwierdzenia dotyczą aktualnej treści całego dnia, dlatego korekta nie może pozostawić pozornego rozliczenia; stany zachowują się po restarcie.
-- **Status:** proposed
+- **Status:** done
 
 ### S-05: Rozliczenie święta lub urlopu
 
@@ -189,7 +183,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Anulowanie zastąpienia zachowuje istniejące wpisy; wymagane potwierdzenia muszą odpowiadać typowi dnia i przetrwać restart.
-- **Status:** proposed
+- **Status:** done
 
 ### S-06: Ponowne używanie szablonów
 
@@ -201,7 +195,7 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Wprowadzamy szablony po ręcznym zapisie; zapisany wpis musi zachować własną treść niezależną od dalszego życia szablonu.
-- **Status:** proposed
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -216,12 +210,12 @@ Stan zbadany w kodzie i dokumentach, potwierdzony przez użytkownika; zapisany 2
 | S-04 | confirm-day-transfers | Potwierdzanie przeniesienia i korekty | no | Po ukończeniu: S-02, S-03 |
 | S-05 | settle-holiday-and-leave | Rozliczenie święta lub urlopu | no | Po ukończeniu: S-04 |
 | S-06 | reuse-entry-templates | Ponowne używanie szablonów | no | Po ukończeniu: S-01 |
-| F-01 | verify-desktop-ui-path | Sprawdzalna ścieżka uruchomienia aplikacji | no | Wznowić istniejący plan po S-01–S-08, przed zamknięciem M-1; stan i gałąź w notatce powrotu. |
+| F-01 | verify-desktop-ui-path | Sprawdzalna ścieżka uruchomienia aplikacji | no | Zamknięto z zaakceptowaną blokadą CI; testy UI pozostają lokalne. |
 
 ## Open Roadmap Questions
 
 Brak otwartych pytań produktowych. PRD: „Brak otwartych pytań. Intensywność użycia i wolumen danych doprecyzowano 2026-10-18 w target_scale.”
-Wykonalność automatyzacji interfejsu na runnerze pozostaje pytaniem F-01. Decyzja z 2026-11-11 rozstrzyga tymczasową ścieżkę weryfikacji: lokalne testy rzeczywistej aplikacji są podstawą odbioru funkcji S-01–S-08; desktopowe CI nie blokuje ich planowania ani realizacji. Do F-01 wracamy na końcu M-1. Jeżeli także lokalna ścieżka przestanie działać, należy rozstrzygnąć sposób weryfikacji przed odbiorem dotkniętej funkcji.
+Wykonalność automatyzacji interfejsu na runnerze pozostaje nierozwiązana; autor zaakceptował lokalną weryfikację przy zamknięciu F-01. Decyzja z 2026-11-11 rozstrzyga tymczasową ścieżkę weryfikacji: lokalne testy rzeczywistej aplikacji są podstawą odbioru funkcji S-01–S-08; desktopowe CI nie blokuje ich planowania ani realizacji. Pierwotna bramka CI pozostaje nierozwiązanym, zaakceptowanym ograniczeniem. Jeżeli także lokalna ścieżka przestanie działać, należy rozstrzygnąć sposób weryfikacji przed odbiorem dotkniętej funkcji.
 
 ## Parked
 
@@ -233,9 +227,25 @@ Wykonalność automatyzacji interfejsu na runnerze pozostaje pytaniem F-01. Decy
 - **Automatyczny aktualizator, zmiana kanału dystrybucji i rozbudowana infrastruktura** — brak potrzeby dla tego przepływu; wykorzystujemy istniejącą publikację.
 - **Test czystego urządzenia jako bramka tego kamienia milowego** — zatwierdzony podgląd sprawdzono na komputerze autora; zgodność czystego urządzenia pozostaje niepotwierdzona. Zachowanie lokalnych danych po aktualizacji jest wymagane i weryfikowane w S-01/S-07.
 
+## Walidacja w realnym użyciu
+
+- **2026-12-17 — potwierdzenie autora:** Ukończono tydzień używania aplikacji w realnej codziennej pracy. Autor ocenił, że wszystko działa dobrze, aplikacja się sprawdza i ułatwia codzienną pracę. Jest to relacja autora; nie potwierdza testu czystego urządzenia ani desktopowego CI.
+
 ## Milestone History
 
+- **M-1 — daily-local-settlement: done, 2026-12-17.** Wycinki produktowe ukończone; F-01 zamknięto z zaakceptowaną blokadą desktopowego CI i lokalną weryfikacją UI. [MAUI #41971](https://github.com/dotnet/maui/issues/41971). Autor potwierdził ukończenie tygodniowego używania aplikacji w realnej pracy; test czystego urządzenia pozostaje niepotwierdzony.
+
 ## Done
+
+- **S-06: Użytkownik może tworzyć, edytować i usuwać zapisane szablony oraz dodawać z nich wpisy; późniejsza zmiana szablonu nie zmienia istniejących wpisów.** — Archived 2026-12-08 → `context/archive/2026-12-07-reuse-entry-templates/`. Lesson: —.
+
+- **S-05: Użytkownik może zmienić typ pojedynczego dnia na święto lub urlop, uzyskać 7 h 12 min na specjalnym tasku Jiry i stan „nie dotyczy” dla MyWork; zastąpienie wpisów urlopem wymaga ostrzeżenia i jawnego potwierdzenia.** — Archived 2026-12-07 → `context/archive/2026-12-05-settle-holiday-and-leave/`. Lesson: —.
+
+- **S-04: Użytkownik może osobno potwierdzić lub cofnąć przeniesienie do każdego systemu; dzień znika z zaległości po wymaganych potwierdzeniach i wraca po ich cofnięciu, a dodanie, edycja lub usunięcie wpisu resetuje oba potwierdzenia dnia.** — Archived 2026-12-05 → `context/archive/2026-12-05-confirm-day-transfers/`. Lesson: —.
+
+> Korekta 2026-12-05: autor usunął z zakresu produktu oznaczanie dni rozliczonych wcześniej poza aplikacją; zapis S-03 dostosowano do zaakceptowanego zakresu.
+
+- **S-03: Użytkownik może zobaczyć zaległe dni robocze od najstarszego, wybrać dzień do uzupełnienia i pracować na dzisiejszych wpisach w tabeli; starsze nierozliczone dni pozostają widoczne.** — Archived 2026-12-05 → `context/archive/2026-12-04-track-outstanding-days/`. Lesson: —.
 
 - **S-01: Users can select a date, add, edit and delete work entries, see daily totals and the remaining or excess time against 7 h 12 min, and retain entries after restart.** — Archived 2026-11-15 → `context/archive/2026-11-11-record-persistent-workday/`. Lesson: —.
 

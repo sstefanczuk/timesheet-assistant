@@ -1,11 +1,16 @@
 namespace TimesheetAssistant.Core.Features.Workdays;
 
-public sealed class WorkEntryHistoryService(IWorkEntryStore store, Func<DateOnly> localToday)
+public sealed class WorkEntryHistoryService(IWorkdayStore store, Func<DateOnly> localToday)
 {
     private const int InitialDayCount = 3;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public WorkEntryHistorySnapshot? Snapshot { get; private set; }
+
+    public void RestoreSnapshot(WorkEntryHistorySnapshot? snapshot)
+    {
+        Snapshot = snapshot;
+    }
 
     public Task<WorkdayResult> LoadAsync(CancellationToken cancellationToken = default) =>
         ExecuteAsync(HistoryOperation.Initial, cancellationToken);
@@ -85,9 +90,7 @@ public sealed class WorkEntryHistoryService(IWorkEntryStore store, Func<DateOnly
 
     private async Task<WorkdaySnapshot> ReadTodayAsync(DateOnly today, CancellationToken cancellationToken)
     {
-        var entries = await store.ReadAsync(today, cancellationToken);
-
-        return new WorkdaySnapshot(today, Array.AsReadOnly(entries.ToArray()));
+        return await store.ReadDayAsync(today, cancellationToken);
     }
 
     private enum HistoryOperation

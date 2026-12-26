@@ -2,15 +2,17 @@ name: Windows preview
 
 on:
   pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: windows-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: windows-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -18,7 +20,24 @@ defaults:
     shell: pwsh
 
 jobs:
-  build:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changes
+        id: classify
+        shell: bash
+        run: node scripts/classify-docs-only.cjs
+
+  full-build:
+    needs: classify
+    if: needs.classify.outputs.docs_only == 'false'
     runs-on: windows-2025
     timeout-minutes: 45
     outputs:
@@ -26,7 +45,15 @@ jobs:
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Test release eligibility
+        run: node --test scripts/verify-release-eligibility.test.cjs scripts/classify-docs-only.test.cjs
+      - name: Verify merged pull request for release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-release-eligibility.cjs
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
@@ -45,7 +72,9 @@ jobs:
         run: dotnet list TimesheetAssistant.sln package --vulnerable --include-transitive --source https://api.nuget.org/v3/index.json
       - name: Choose preview version
         id: version
-        run: '"version=0.1.0-preview.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT'
+        run: |
+          if ([long]$env:GITHUB_RUN_NUMBER -lt 1 -or [long]$env:GITHUB_RUN_NUMBER -gt 65535) { throw 'Workflow run number exceeds the package build-number range.' }
+          "version=0.1.0-preview.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT
       - name: Package
         env:
           PREVIEW_VERSION: ${{ steps.version.outputs.version }}
@@ -59,9 +88,26 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+  build:
+    if: always()
+    needs: [classify, full-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required build result
+        shell: bash
+        env:
+          CLASSIFY_RESULT: ${{ needs.classify.result }}
+          DOCS_ONLY: ${{ needs.classify.outputs.docs_only }}
+          FULL_BUILD_RESULT: ${{ needs.full-build.result }}
+        run: |
+          if [[ "$CLASSIFY_RESULT" != success ]]; then exit 1; fi
+          if [[ "$DOCS_ONLY" == true && "$FULL_BUILD_RESULT" == skipped ]]; then exit 0; fi
+          if [[ "$DOCS_ONLY" == false && "$FULL_BUILD_RESULT" == success ]]; then exit 0; fi
+          exit 1
+
   release:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, full-build]
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -75,8 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PREVIEW_VERSION: ${{ needs.build.outputs.version }}
-          AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH_PRERELEASES }}
+          PREVIEW_VERSION: ${{ needs.full-build.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "v$env:PREVIEW_VERSION"
@@ -84,7 +129,5 @@ jobs:
           gh api --method POST "repos/$env:GH_REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw 'Tag creation failed; inspect existing tag/release before retrying.' }
           $zip = "release/TimesheetAssistant-$env:PREVIEW_VERSION-win-x64.zip"
-          $releaseArgs = @('release', 'create', $tag, $zip, "$zip.sha256", '--verify-tag', '--prerelease', '--latest=false', '--title', "Timesheet Assistant $env:PREVIEW_VERSION", '--notes-file', 'release/release-notes.md')
-          if ($env:AUTO_PUBLISH -ne 'true') { $releaseArgs += '--draft' }
-          gh @releaseArgs
+          gh release create $tag $zip "$zip.sha256" --verify-tag --prerelease --latest=false --title "Timesheet Assistant $env:PREVIEW_VERSION" --notes-file 'release/release-notes.md'
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed; keep the tag for diagnosis.' }

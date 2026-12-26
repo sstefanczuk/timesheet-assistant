@@ -80,10 +80,14 @@ internal sealed class WorkdayScreen(DesktopAppFixture application)
         await EnsureDateVisibleAsync();
     }
 
-    private async Task EnsureDateVisibleAsync()
+    public Task EnsureDateVisibleAsync(DateOnly date) => EnsureDateVisibleAsync(date.ToString("yyyy-MM-dd"));
+
+    private async Task EnsureDateVisibleAsync() => await EnsureDateVisibleAsync(_date);
+
+    private async Task EnsureDateVisibleAsync(string date)
     {
         var older = _page.GetByRole(AriaRole.Button, new() { Name = "Load more...", Exact = true });
-        var group = _page.Locator($"tbody[data-work-date='{_date}']");
+        var group = _page.Locator($"tbody[data-work-date='{date}']");
         while (await group.CountAsync() == 0 && await older.IsVisibleAsync())
         {
             await older.ClickAsync();

@@ -39,7 +39,7 @@ Primary persona: autor aplikacji — kontraktor rozliczający własny czas w sys
 ### Guardrails
 
 - Zapisane wpisy i wyniki są zachowane i dostępne przy kolejnym otwarciu aplikacji, z uwzględnieniem świadomych edycji, usunięć i potwierdzonego zastąpienia wpisów urlopem.
-- Aplikacja pokazuje dni wymagające uzupełnienia; dzień pozostaje zaległy do potwierdzenia przeniesienia wymaganych wpisów, również po wyjściu poza domyślne okno dwóch tygodni. Dni rozliczone wcześniej poza aplikacją można oznaczyć jako rozliczone bez odtwarzania wpisów. Dzisiejsze wpisy są pokazywane w tabeli wpisów; nieukończony dzisiejszy dzień pozostaje dniem w toku.
+- Aplikacja pokazuje dni wymagające uzupełnienia; dzień pozostaje zaległy do potwierdzenia przeniesienia wymaganych wpisów, również po wyjściu poza domyślne okno dwóch tygodni. Dzisiejsze wpisy są pokazywane w tabeli wpisów; nieukończony dzisiejszy dzień pozostaje dniem w toku.
 
 ## User Stories
 
@@ -75,10 +75,10 @@ Must-have obejmuje opisany przepływ MVP. Pobieranie ticketów z Jiry jest opcjo
 
 ### Dni i zaległości
 
-Po otwarciu aplikacji użytkownik widzi zaległe dni do uzupełnienia, od najstarszego do wczoraj. Okres zaczyna się w poniedziałek poprzedniego tygodnia i obejmuje poprzedni oraz aktualny tydzień. Standardowo rozliczane są dni poniedziałek–piątek. Dzisiejszy dzień jest pokazywany osobno jako dzień w toku i pozwala dodawać bieżące wpisy. Dni rozliczone wcześniej w systemach zewnętrznych można oznaczyć jako rozliczone bez odtwarzania wpisów.
+Po otwarciu aplikacji użytkownik widzi zaległe dni do uzupełnienia, od najstarszego do wczoraj. Okres zaczyna się w poniedziałek poprzedniego tygodnia i obejmuje poprzedni oraz aktualny tydzień. Standardowo rozliczane są dni poniedziałek–piątek. Dzisiejszy dzień jest pokazywany osobno jako dzień w toku i pozwala dodawać bieżące wpisy.
 
-- FR-001: User can view outstanding weekdays from the previous and current week, plus older unresolved days, ordered from oldest to newest, and mark previously settled days as settled without recreating their entries. Priority: must-have
-  > Socratic: Kontrargument: przy pierwszym uruchomieniu dni rozliczone wcześniej w obu systemach mogą wyglądać na zaległe. Decyzja: pozwolić oznaczyć dzień jako rozliczony bez odtwarzania wpisów.
+- FR-001: User can view outstanding weekdays from the previous and current week, plus older unresolved days, ordered from oldest to newest. Priority: must-have
+  > Decyzja 2026-12-05: oznaczanie dni rozliczonych poza aplikacją bez odtwarzania wpisów usunięto z zakresu produktu.
 - FR-002: User can select an outstanding day or today to record work incrementally, with today available in the entries table as a day in progress. Priority: must-have
   > Socratic: Kontrargument: niepełny dzisiejszy dzień jest normalną pracą w toku, więc pokazywanie go jako zaległości byłoby mylące. Decyzja S-09 (2026-11-21): dzisiejsze wpisy pokazywać w tabeli; dzisiaj pozostaje dniem w toku, a nie zaległością.
 - FR-003: User can manually change an individual day's type to a holiday or leave day, requiring 7 h 12 min on a special Jira task and no MyWork entry, with existing work entries replaced by a leave entry only after a warning and explicit confirmation. Priority: must-have
@@ -105,8 +105,8 @@ Po uzupełnieniu całego dnia dostępne jest podsumowanie do ręcznego przeniesi
   > Socratic: Kontrargument: kilka wpisów do tego samego ticketa powoduje niejednoznaczność pojęcia najdłuższego zadania. Decyzja: wybierać najdłuższy pojedynczy wpis, bez sumowania po tickecie; przy A: 2 h + 2 h i B: 3 h 12 min doliczenie otrzymuje B.
 - FR-009: User can confirm or undo transfer confirmation for Jira and MyWork separately, with a day leaving the outstanding list once all required transfers are confirmed and returning when a required confirmation is undone. Priority: must-have
   > Socratic: Kontrargument: omyłkowe potwierdzenie mogłoby ukryć rzeczywistą zaległość. Decyzja: pozwolić cofnąć potwierdzenie każdego systemu osobno i przywrócić dzień do zaległości.
-- FR-010: User can see both transfer confirmations for the entire day reset after editing or deleting an entry, while a system not requiring an entry remains not applicable. Priority: must-have
-  > Socratic: Kontrargument: zmiana wpisu może zmienić odbiorcę dodatkowych 48 min w MyWork i wpłynąć na zestawienie całego dnia. Decyzja: resetować oba potwierdzenia całego dnia; system niewymagający wpisu pozostaje w stanie „nie dotyczy”.
+- FR-010: User can see both transfer confirmations for the entire day reset after adding, editing or deleting an entry, while a system not requiring an entry remains not applicable. Priority: must-have
+  > Socratic: Kontrargument: dodanie lub zmiana wpisu może zmienić odbiorcę dodatkowych 48 min w MyWork i wpłynąć na zestawienie całego dnia. Decyzja: resetować oba potwierdzenia całego dnia; system niewymagający wpisu pozostaje w stanie „nie dotyczy”.
 - FR-011: User can browse saved time entries in history without a retention time limit until they explicitly delete the entries. Priority: must-have
   > Socratic: Kontrargument: automatyczne usuwanie starych rozliczonych dni ogranicza historię i ponowne wykorzystanie wpisów. Decyzja: przechowywać bez limitu czasu, dopóki użytkownik sam nie usunie wpisów.
 

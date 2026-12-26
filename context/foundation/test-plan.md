@@ -115,3 +115,5 @@ TBD — see §3 Phase 4 and existing F-01: wynik runnera, niepusty TRX i kontrol
 - AI-native tool references: brak rekomendacji; availability checked: 2026-11-27
 
 Uruchom `/10x-test-plan --refresh`, gdy pojawi się nowe istotne ryzyko, data sprawdzenia narzędzia przekroczy trzy miesiące, zmieni się stos albo wykluczenia przestaną odpowiadać decyzjom użytkownika.
+
+Decyzja 2026-12-05: częste lokalne sprawdzenie UI po publikacji uruchamia grupę `Category=Smoke` w projekcie UiTests; pełny projekt UiTests uruchamia się wyłącznie na żądanie użytkownika, także przed większym wydaniem według jego decyzji. Scenariusze właściwe dla zmiany mogą wymagać dodatkowej weryfikacji. F-01 pozostaje odłożone.

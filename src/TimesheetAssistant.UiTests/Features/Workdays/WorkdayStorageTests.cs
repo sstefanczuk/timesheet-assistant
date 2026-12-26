@@ -10,6 +10,54 @@ public sealed class WorkdayStorageTests
     private const string WorkDate = "2026-01-12";
 
     [Fact]
+    public async Task Missing_delete_does_not_move_the_persisted_tracking_boundary()
+    {
+        var scenario = new DesktopScenario();
+        await scenario.RunAsync(async () =>
+        {
+            var application = await scenario.LaunchAsync();
+            var screen = new WorkdayScreen(application);
+            await screen.ReadyAsync();
+
+            var initialStart = ReadTrackingStart(scenario.DatabasePath);
+            var missingDate = DateOnly.Parse(initialStart).AddDays(-1).ToString("yyyy-MM-dd");
+            var missingId = Guid.NewGuid();
+            using (var connection = OpenDatabase(scenario.DatabasePath))
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    INSERT INTO work_entries (entry_id, work_date, jira_id, title, description, duration_minutes)
+                    VALUES ($id, $date, 'MISSING-1', 'Stale row', '', 1);
+                    """;
+                command.Parameters.AddWithValue("$id", missingId.ToString("D"));
+                command.Parameters.AddWithValue("$date", missingDate);
+                command.ExecuteNonQuery();
+            }
+
+            await screen.Page.GetByRole(AriaRole.Button, new() { Name = "Refresh", Exact = true }).ClickAsync();
+            await Expect(screen.Page.GetByRole(AriaRole.Region, new() { Name = "Entries", Exact = true }))
+                .ToHaveAttributeAsync("aria-busy", "false", new() { Timeout = application.UiTimeoutMilliseconds });
+            var row = screen.Page.Locator($"tbody[data-work-date='{missingDate}'] tr[data-entry-id='{missingId:D}']");
+            await Expect(row).ToBeVisibleAsync();
+
+            using (var connection = OpenDatabase(scenario.DatabasePath))
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "DELETE FROM work_entries WHERE entry_id = $id;";
+                command.Parameters.AddWithValue("$id", missingId.ToString("D"));
+                Assert.Equal(1, command.ExecuteNonQuery());
+            }
+
+            await row.GetByRole(AriaRole.Button, new() { Name = "Delete entry", Exact = true }).ClickAsync();
+            await screen.Page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button,
+                new() { Name = "Delete", Exact = true }).ClickAsync();
+            await Expect(screen.Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Could not delete this entry.");
+
+            Assert.Equal(initialStart, ReadTrackingStart(scenario.DatabasePath));
+        });
+    }
+
+    [Fact]
     public async Task Independent_stores_exclusion_reacquisition_and_copied_application_preserve_records()
     {
         var scenario = new DesktopScenario();
@@ -258,6 +306,15 @@ public sealed class WorkdayStorageTests
         connection.Open();
 
         return connection;
+    }
+
+    private static string ReadTrackingStart(string path)
+    {
+        using var connection = OpenDatabase(path);
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT start_date FROM outstanding_tracking WHERE id = 1;";
+
+        return (string)command.ExecuteScalar()!;
     }
 
     private static async Task UnavailableAsync(DesktopAppFixture launch, string message)

@@ -1,0 +1,56 @@
+name: Minimal WebView2 probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact commit to test
+        required: true
+        type: string
+  push:
+    branches:
+      - ci/f-01-minimal-webview2-probe
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Verify revision
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:EXPECTED_SHA -cne $env:GITHUB_SHA) { throw 'Expected SHA mismatch.' }
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+      - name: Build and run minimal probe
+        shell: pwsh
+        working-directory: scripts/webview2-probe
+        run: |
+          $log = Join-Path $env:GITHUB_WORKSPACE 'artifacts/webview2-probe/probe.log'
+          New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+          "sha=$env:GITHUB_SHA image=$env:ImageOS version=$env:ImageVersion" | Tee-Object $log
+          dotnet --version 2>&1 | Tee-Object $log -Append
+          dotnet build WebView2Probe.csproj -c Release 2>&1 | Tee-Object $log -Append
+          if ($LASTEXITCODE -ne 0) { throw 'Probe build failed.' }
+          dotnet build driver/ProbeDriver.csproj -c Release 2>&1 | Tee-Object $log -Append
+          if ($LASTEXITCODE -ne 0) { throw 'Driver build failed.' }
+          dotnet driver/bin/Release/net10.0/ProbeDriver.dll (Join-Path (Get-Location) 'bin/Release/net10.0-windows/WebView2Probe.exe') 2>&1 | Tee-Object $log -Append
+          if ($LASTEXITCODE -ne 0) { throw "CDP probe failed: $LASTEXITCODE" }
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: minimal-webview2-probe
+          path: artifacts/webview2-probe/
+          if-no-files-found: warn
+          retention-days: 3

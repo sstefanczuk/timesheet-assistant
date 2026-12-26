@@ -1,4 +1,5 @@
-using System.Globalization;
+using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -8,175 +9,112 @@ namespace TimesheetAssistant.UiTests.Features.Workdays;
 public sealed class WorkEntryHistoryUpgradeTests
 {
     [Fact]
-    public async Task Accepted_S01_package_data_keeps_exact_identities_and_order_in_new_history_and_accepts_further_writes()
+    public async Task Version_two_migrates_without_losing_entries_or_tracking_boundary()
     {
         var scenario = new DesktopScenario();
         await scenario.RunAsync(async () =>
         {
-            var previousExecutable = PreviousExecutable();
-            var currentExecutable = Environment.GetEnvironmentVariable("TIMESHEET_ASSISTANT_TEST_APP")
-                ?? throw new InvalidOperationException("Configure the new package using TIMESHEET_ASSISTANT_TEST_APP.");
-            Assert.False(string.Equals(previousExecutable, Path.GetFullPath(currentExecutable), StringComparison.OrdinalIgnoreCase),
-                "Upgrade verification requires two different application packages.");
-            var previous = await scenario.LaunchAsync(executable: previousExecutable);
-            previous.RecordStage("upgrade baseline: accepted S-01 preview.111402; source 5622cbd00bd258b509353493eac5c57356708c4a");
-            var legacy = new LegacyWorkdayScreen(previous);
-            await legacy.ReadyAsync();
-            var today = await legacy.DisplayedTodayAsync();
-            var dates = HistoryTestData.SparseDates(today);
-            var days = new List<HistoryTestDay>();
-
-            for (var index = 0; index < dates.Length; index++)
+            var date = DateOnly.FromDateTime(DateTime.Now).AddDays(-1);
+            var dateText = date.ToString("yyyy-MM-dd");
+            var faultExecutable = Environment.GetEnvironmentVariable("TIMESHEET_ASSISTANT_MIGRATION_FAULT_APP");
+            using (var connection = new SqliteConnection($"Data Source={scenario.DatabasePath};Pooling=False"))
             {
-                await legacy.DateAsync(dates[index]);
-                var entries = HistoryTestData.Entries(index);
-
-                foreach (var entry in entries)
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE work_entries (creation_order INTEGER PRIMARY KEY AUTOINCREMENT, entry_id TEXT NOT NULL UNIQUE,
+                        work_date TEXT NOT NULL, jira_id TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL,
+                        duration_minutes INTEGER NOT NULL) STRICT;
+                    CREATE INDEX work_entries_date_order ON work_entries(work_date, creation_order);
+                    CREATE TABLE outstanding_tracking (id INTEGER PRIMARY KEY CHECK(id = 1), start_date TEXT NOT NULL) STRICT;
+                    INSERT INTO work_entries(entry_id, work_date, jira_id, title, description, duration_minutes)
+                        VALUES ('00000000-0000-0000-0000-000000000001', $date, 'MIG-1', 'Migrated', 'Preserved', 432);
+                    INSERT INTO outstanding_tracking VALUES (1, $date);
+                    PRAGMA user_version = 2;
+                    """;
+                command.Parameters.AddWithValue("$date", dateText);
+                command.ExecuteNonQuery();
+                if (faultExecutable is null)
                 {
-                    await legacy.AddAsync(entry);
+                    command.CommandText = "CREATE TABLE transfer_status (blocker TEXT);";
+                    command.ExecuteNonQuery();
                 }
-
-                var ids = await legacy.IdentitiesAsync();
-                Assert.Equal(entries.Length, ids.Distinct().Count());
-                days.Add(new HistoryTestDay(dates[index], entries, ids, HistoryTestData.Total(index)));
             }
 
-            await legacy.DateAsync(days[0].Date);
-            await previous.Page.ScreenshotAsync(new() { Path = Path.Combine(previous.ArtifactDirectory, "upgrade-before.png"), FullPage = true });
-            previous.RecordStage($"upgrade baseline seeded through UI; nonempty dates={days.Count}; closing all baseline-owned processes");
-            await previous.DisposeAsync();
-            Assert.False(Directory.Exists(previous.ProfileDirectory));
-
-            var current = await scenario.LaunchAsync();
-            current.RecordStage("upgrade new package launched with the same scenario-owned data after baseline cleanup");
-            var editor = new WorkdayScreen(current);
-            var history = new WorkEntryHistoryScreen(current);
-            await editor.ReadyAsync();
-            Assert.NotEqual(previous.ProfileDirectory, current.ProfileDirectory);
-            Assert.Equal(today, await history.LocalTodayAsync());
-            await history.DatesAsync(dates.Take(3).ToArray());
-
-            foreach (var day in days.Take(3))
+            var failed = await scenario.LaunchAsync(executable: faultExecutable);
+            await Expect(failed.Page.GetByRole(AriaRole.Heading, new() { Name = "Local storage unavailable" })).ToBeVisibleAsync();
+            await failed.DisposeAsync();
+            using (var retry = new SqliteConnection($"Data Source={scenario.DatabasePath};Pooling=False"))
             {
-                await history.DayAsync(day);
+                retry.Open();
+                using var inspect = retry.CreateCommand();
+                inspect.CommandText = "SELECT user_version FROM pragma_user_version;";
+                Assert.Equal(2L, (long)inspect.ExecuteScalar()!);
+                inspect.CommandText = "SELECT description FROM work_entries WHERE jira_id = 'MIG-1';";
+                Assert.Equal("Preserved", (string)inspect.ExecuteScalar()!);
+                if (faultExecutable is null)
+                {
+                    inspect.CommandText = "DROP TABLE transfer_status;";
+                    inspect.ExecuteNonQuery();
+                }
+                else
+                {
+                    inspect.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'transfer_status';";
+                    Assert.Equal(0L, (long)inspect.ExecuteScalar()!);
+                }
             }
 
-            for (var count = 4; count <= dates.Length; count++)
-            {
-                await history.OlderAsync(dates.Take(count).ToArray());
-                await history.DayAsync(days[count - 1]);
-            }
+            var app = await scenario.LaunchAsync();
+            await new WorkdayScreen(app).ReadyAsync();
+            var day = app.Page.Locator($"tbody[data-work-date='{dateText}']");
+            await Expect(day.GetByText("MIG-1", new() { Exact = true })).ToBeVisibleAsync();
+            await Expect(day.Locator("[title='Not transferred to Jira']")).ToBeVisibleAsync();
+            await app.DisposeAsync();
 
-            await history.ExhaustedAsync();
-            await current.Page.ScreenshotAsync(new() { Path = Path.Combine(current.ArtifactDirectory, "upgrade-after.png"), FullPage = true });
-            current.RecordStage($"upgrade baseline identities, creation order, fields and totals preserved; nonempty dates={days.Count}");
-
-            // The upgraded store must still accept writes and discover history older than the baseline.
-            var additionalDate = today.AddYears(-4);
-            await editor.DateAsync(WorkEntryHistoryScreen.DateText(additionalDate));
-            await editor.AddAsync("UPGRADE-NEW", "Written by new package", "Older than all baseline entries", "4m");
-            var newIds = await editor.Rows.EvaluateAllAsync<string[]>("rows => rows.map(row => row.dataset.entryId)");
-            var additional = new HistoryTestDay(additionalDate,
-                [["UPGRADE-NEW", "Written by new package", "Older than all baseline entries", "4m"]], newIds, "4m");
-            if (await history.Day(additionalDate).CountAsync() == 0)
-            {
-                await history.OlderAsync(dates.Append(additionalDate).ToArray());
-            }
-            else
-            {
-                await history.DatesAsync(dates.Append(additionalDate).ToArray());
-            }
-            await history.DayAsync(additional);
-            await history.ExhaustedAsync();
-            await current.DisposeAsync();
-
-            var restarted = await scenario.LaunchAsync();
-            await new WorkdayScreen(restarted).ReadyAsync();
-            history = new WorkEntryHistoryScreen(restarted);
-            await history.DatesAsync(dates.Take(3).ToArray());
-            await history.DayAsync(days[0]);
-
-            for (var count = 4; count <= dates.Length + 1; count++)
-            {
-                await history.OlderAsync(dates.Append(additionalDate).Take(count).ToArray());
-            }
-
-            await history.DayAsync(additional);
-            await history.ExhaustedAsync();
-            restarted.RecordStage("upgrade restart retained baseline identities and the additional new-package entry");
+            using var check = new SqliteConnection($"Data Source={scenario.DatabasePath};Mode=ReadOnly;Pooling=False");
+            check.Open();
+            using var verify = check.CreateCommand();
+            verify.CommandText = "SELECT (SELECT user_version FROM pragma_user_version), (SELECT start_date FROM outstanding_tracking), (SELECT description FROM work_entries WHERE jira_id = 'MIG-1');";
+            using var reader = verify.ExecuteReader();
+            Assert.True(reader.Read());
+            Assert.Equal(5L, reader.GetInt64(0));
+            Assert.Equal(dateText, reader.GetString(1));
+            Assert.Equal("Preserved", reader.GetString(2));
         });
     }
 
-    private static string PreviousExecutable()
+    [Fact]
+    public async Task Old_database_is_preserved_and_an_empty_database_is_created_after_manual_reset()
     {
-        var configured = Environment.GetEnvironmentVariable("TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP");
-
-        if (string.IsNullOrWhiteSpace(configured) || !Path.IsPathFullyQualified(configured))
+        var scenario = new DesktopScenario();
+        await scenario.RunAsync(async () =>
         {
-            throw new InvalidOperationException("Set TIMESHEET_ASSISTANT_PREVIOUS_TEST_APP to the absolute accepted S-01 artifacts/publish-0.1.0-preview.111402/TimesheetAssistant.exe. Upgrade verification never skips a missing baseline.");
-        }
+            using (var connection = new SqliteConnection($"Data Source={scenario.DatabasePath};Pooling=False"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "CREATE TABLE work_entries (entry_id TEXT, work_date TEXT); INSERT INTO work_entries VALUES ('old-entry', '2026-01-01'); PRAGMA user_version = 1;";
+                command.ExecuteNonQuery();
+            }
 
-        if (!File.Exists(configured))
-        {
-            throw new FileNotFoundException("The configured prior application package is missing.", configured);
-        }
+            var before = SHA256.HashData(await File.ReadAllBytesAsync(scenario.DatabasePath));
+            var oldDatabase = await scenario.LaunchAsync();
+            await Expect(oldDatabase.Page.GetByRole(AriaRole.Heading, new() { Name = "Local storage unavailable" })).ToBeVisibleAsync();
+            await Expect(oldDatabase.Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("previous version");
+            await oldDatabase.DisposeAsync();
+            Assert.Equal(before, SHA256.HashData(await File.ReadAllBytesAsync(scenario.DatabasePath)));
 
-        return Path.GetFullPath(configured);
-    }
-
-    // S-01 has one global editor/table and predates the named selected-day editor region.
-    private sealed class LegacyWorkdayScreen(DesktopAppFixture application)
-    {
-        private ILocator Field(string name) => application.Page.GetByLabel(name, new() { Exact = true });
-
-        private ILocator Totals => application.Page.GetByRole(AriaRole.Region, new() { Name = "Daily totals", Exact = true });
-
-        private ILocator Save => application.Page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
-
-        public async Task ReadyAsync()
-        {
-            await Expect(application.Page.GetByRole(AriaRole.Heading, new() { Name = "Workday", Exact = true })).ToBeVisibleAsync();
-            await Expect(Totals).ToBeVisibleAsync();
-            await Expect(Save).ToBeEnabledAsync();
-        }
-
-        public async Task<DateOnly> DisplayedTodayAsync()
-        {
-            var displayed = await Field("Work date").InputValueAsync();
-
-            return DateOnly.ParseExact(displayed, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        }
-
-        public async Task DateAsync(DateOnly date)
-        {
-            var text = WorkEntryHistoryScreen.DateText(date);
-            await using var originalInput = await Field("Work date").ElementHandleAsync()
-                ?? throw new InvalidOperationException("The legacy work-date input is unavailable.");
-            await Field("Work date").FillAsync(text);
-            await Field("Work date").PressAsync("Tab");
-
-            // S-01 replaces its keyed input when handling the change and again after loading.
-            // A replacement that is enabled and displays the requested date acknowledges success.
-            await using var acknowledged = await application.Page.WaitForFunctionAsync("element => !element.isConnected", originalInput,
-                new() { Timeout = application.UiTimeoutMilliseconds });
-            await Expect(Field("Work date")).ToBeEnabledAsync();
-            await Expect(Field("Work date")).ToHaveValueAsync(text);
-            await Expect(Save).ToBeEnabledAsync();
-        }
-
-        public async Task AddAsync(string[] entry)
-        {
-            await Field("Jira ID").FillAsync(entry[0]);
-            await Field("Item title").FillAsync(entry[1]);
-            await Field("Work description (optional)").FillAsync(entry[2]);
-            await Field("Duration").FillAsync(entry[3]);
-            await Save.ClickAsync();
-            await Expect(application.Page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Entry saved.");
-            await Expect(Field("Item title")).ToHaveValueAsync("");
-            await Expect(Field("Jira ID")).ToBeFocusedAsync();
-        }
-
-        public Task<string[]> IdentitiesAsync() => application.Page.Locator("tbody tr")
-            .EvaluateAllAsync<string[]>("rows => rows.map(row => row.dataset.entryId)");
+            var archivedPath = Path.Combine(scenario.DataDirectory, "previous.db");
+            File.Move(scenario.DatabasePath, archivedPath);
+            var fresh = await scenario.LaunchAsync();
+            await new WorkdayScreen(fresh).ReadyAsync();
+            await fresh.DisposeAsync();
+            using var check = new SqliteConnection($"Data Source={scenario.DatabasePath};Mode=ReadOnly;Pooling=False");
+            check.Open();
+            using var version = check.CreateCommand();
+            version.CommandText = "PRAGMA user_version;";
+            Assert.Equal(5L, (long)version.ExecuteScalar()!);
+            Assert.Equal(before, SHA256.HashData(await File.ReadAllBytesAsync(archivedPath)));
+        });
     }
 }

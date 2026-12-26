@@ -4,7 +4,8 @@ public enum WorkdayFailure
 {
     Validation,
     NotFound,
-    Storage
+    Storage,
+    OutOfOffice
 }
 
 public sealed record WorkdayResult
@@ -34,7 +35,8 @@ public sealed record WorkdayResult
     }
 }
 
-public sealed record WorkdaySnapshot(DateOnly Date, IReadOnlyList<WorkEntry> Entries)
+public sealed record WorkdaySnapshot(DateOnly Date, IReadOnlyList<WorkEntry> Entries,
+    WorkdayType Type = WorkdayType.Ordinary)
 {
     public WorkdayTotals Totals => WorkdayTotals.Calculate(Entries);
 }
@@ -47,7 +49,7 @@ public sealed record WorkdayDateSuggestionResult(bool IsSuccess, DateOnly? Sugge
     public static WorkdayDateSuggestionResult Failure(WorkdayFailure reason) => new(false, null, reason);
 }
 
-public sealed class WorkdayService(IWorkEntryStore store, Func<DateOnly> localToday)
+public sealed class WorkdayService(IWorkdayStore store, Func<DateOnly> localToday)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -141,14 +143,14 @@ public sealed class WorkdayService(IWorkEntryStore store, Func<DateOnly> localTo
                 return InvalidDate();
             }
 
-            var entries = await store.ReadAsync(date, cancellationToken);
+            var day = await store.ReadDayAsync(date, cancellationToken);
 
-            if (requiredEntryId.HasValue && !entries.Any(entry => entry.Id == requiredEntryId.Value))
+            if (requiredEntryId.HasValue && !day.Entries.Any(entry => entry.Id == requiredEntryId.Value))
             {
                 return WorkdayResult.Failure(WorkdayFailure.NotFound);
             }
 
-            Snapshot = new WorkdaySnapshot(date, Array.AsReadOnly(entries.ToArray()));
+            Snapshot = day;
 
             return WorkdayResult.Success();
         }, cancellationToken);
@@ -167,6 +169,11 @@ public sealed class WorkdayService(IWorkEntryStore store, Func<DateOnly> localTo
             if (!validation.IsValid)
             {
                 return WorkdayResult.Failure(WorkdayFailure.Validation, validation.Errors);
+            }
+
+            if ((await store.ReadDayAsync(date, cancellationToken)).Type == WorkdayType.OutOfOffice)
+            {
+                return WorkdayResult.Failure(WorkdayFailure.OutOfOffice);
             }
 
             var entry = id.HasValue
@@ -200,6 +207,11 @@ public sealed class WorkdayService(IWorkEntryStore store, Func<DateOnly> localTo
                 return InvalidDate();
             }
 
+            if ((await store.ReadDayAsync(date, cancellationToken)).Type == WorkdayType.OutOfOffice)
+            {
+                return WorkdayResult.Failure(WorkdayFailure.OutOfOffice);
+            }
+
             if (!await store.DeleteAsync(id, date, cancellationToken))
             {
                 return WorkdayResult.Failure(WorkdayFailure.NotFound);
@@ -214,6 +226,28 @@ public sealed class WorkdayService(IWorkEntryStore store, Func<DateOnly> localTo
             return WorkdayResult.Success();
         }, cancellationToken);
 
+    public Task<WorkdayChangeResult> MarkOutOfOfficeAsync(DateOnly date, WorkdaySnapshot expected,
+        Guid selectedWorkItemId, CancellationToken cancellationToken = default) => ExecuteDayChangeAsync(async () =>
+    {
+        if (date > localToday())
+        {
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.InvalidDate);
+        }
+
+        return await store.MarkOutOfOfficeAsync(date, expected, selectedWorkItemId, cancellationToken);
+    }, cancellationToken);
+
+    public Task<WorkdayChangeResult> ReturnToOrdinaryAsync(DateOnly date, WorkdaySnapshot expected,
+        CancellationToken cancellationToken = default) => ExecuteDayChangeAsync(async () =>
+    {
+        if (date > localToday())
+        {
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.InvalidDate);
+        }
+
+        return await store.ReturnToOrdinaryAsync(date, expected, cancellationToken);
+    }, cancellationToken);
+
     private async Task<WorkdayResult> ExecuteAsync(Func<Task<WorkdayResult>> operation, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -222,9 +256,35 @@ public sealed class WorkdayService(IWorkEntryStore store, Func<DateOnly> localTo
         {
             return await operation();
         }
+        catch (WorkEntryStoreException exception)
+        {
+            return WorkdayResult.Failure(exception.FailureReason ?? WorkdayFailure.Storage);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<WorkdayChangeResult> ExecuteDayChangeAsync(Func<Task<WorkdayChangeResult>> operation,
+        CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            var result = await operation();
+
+            if (result.IsSuccess && Snapshot?.Date is { } date)
+            {
+                Snapshot = await store.ReadDayAsync(date, cancellationToken);
+            }
+
+            return result;
+        }
         catch (WorkEntryStoreException)
         {
-            return WorkdayResult.Failure(WorkdayFailure.Storage);
+            return WorkdayChangeResult.Failure(WorkdayChangeFailure.Storage);
         }
         finally
         {

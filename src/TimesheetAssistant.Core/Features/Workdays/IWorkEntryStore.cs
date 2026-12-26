@@ -22,5 +22,36 @@ public interface IWorkEntryStore
     Task<bool> DeleteAsync(Guid id, DateOnly date, CancellationToken cancellationToken = default);
 }
 
-public sealed class WorkEntryStoreException(string message, Exception? innerException = null)
-    : Exception(message, innerException);
+public interface IWorkdayStore : IWorkEntryStore, IJiraWorkItemStore
+{
+    Task<WorkdaySnapshot> ReadDayAsync(DateOnly date, CancellationToken cancellationToken = default);
+
+    Task<WorkdayChangeResult> MarkOutOfOfficeAsync(DateOnly date, WorkdaySnapshot expected,
+        Guid selectedWorkItemId, CancellationToken cancellationToken = default);
+
+    Task<WorkdayChangeResult> ReturnToOrdinaryAsync(DateOnly date, WorkdaySnapshot expected,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IJiraWorkItemStore
+{
+    Task<IReadOnlyList<JiraWorkItem>> ReadJiraWorkItemsAsync(CancellationToken cancellationToken = default);
+
+    Task<Guid?> ReadSelectedWorkItemIdAsync(CancellationToken cancellationToken = default);
+
+    Task<JiraWorkItem?> AddJiraWorkItemAsync(string jiraId, string title,
+        CancellationToken cancellationToken = default);
+
+    Task<JiraWorkItem?> UpdateJiraWorkItemAsync(Guid id, string jiraId, string title,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteJiraWorkItemAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<bool> SelectOutOfOfficeWorkItemAsync(Guid? id, CancellationToken cancellationToken = default);
+}
+
+public sealed class WorkEntryStoreException(string message, Exception? innerException = null,
+    WorkdayFailure? failureReason = null) : Exception(message, innerException)
+{
+    public WorkdayFailure? FailureReason { get; } = failureReason;
+}
