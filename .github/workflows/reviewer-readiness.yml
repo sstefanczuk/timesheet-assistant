@@ -29,7 +29,11 @@ jobs:
           const headers={Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"};
           for(const [path,opts] of [["models/gpt-6-sol",{}],["responses",{method:"POST",body:JSON.stringify({model:"gpt-6-sol",input:"Return OK.",max_output_tokens:64,store:false})}]]){
             const r=await fetch("https://api.openai.com/v1/"+path,{...opts,headers,redirect:"error"});
-            const code=(await r.json()).error?.code;
+            const e=(await r.json()).error;
+            const code=e?.code;
+            const reason=[e?.type,code,e?.message].join(" ");
+            const category=[["spend",/spend|budget|hard.limit/i],["quota",/quota|billing|balance|credit/i],["rate",/rate.limit|per min|per day/i],["capacity",/overloaded|capacity/i]].find(([,pattern])=>pattern.test(reason));
+            console.log("category",category?.[0]??"unknown","retry-after",Number(r.headers.get("retry-after"))||0);
             console.log(path,r.status,["insufficient_quota","invalid_api_key","model_not_found","rate_limit_exceeded","billing_hard_limit_reached","unsupported_country_region_territory","organization_verification_required","invalid_request_error"].includes(code)?code:"-");
           }
           JS
