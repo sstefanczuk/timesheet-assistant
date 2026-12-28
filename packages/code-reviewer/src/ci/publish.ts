@@ -78,16 +78,13 @@ export async function consume(context: Context, request: Request) {
   const pr = target(context, request);
   const labels = await pr.current();
   if (!labels) return false;
-  if (event.action === "synchronize") {
-    await pr.clear(labels);
-    return false;
-  }
-  if (event.action === "labeled") {
-    if (!labels.has(retry)) return false;
-    await pr.remove(retry);
-  }
+  // GitHub may replace a queued labeled event with a later synchronize.
+  // The live label represents an explicit request for this current revision.
+  const pending = labels.has(retry);
+  if (event.action === "labeled" && !pending) return false;
+  if (pending) await pr.remove(retry);
   await pr.clear(labels);
-  return true;
+  return event.action === "opened" || pending;
 }
 
 // Keep untrusted text on one line inside an inline code span. No user-supplied
@@ -145,9 +142,9 @@ async function previousComment(path: string, marker: string, request: Request) {
   }
 }
 
-export async function publish(context: Context, artifact: unknown, request: Request) {
+export async function publish(context: Context, artifact: unknown, request: Request, requested = false) {
   const { event } = context;
-  if (event.action === "synchronize" || (event.action === "labeled" && event.label?.name !== retry)) return;
+  if ((event.action === "synchronize" && !requested) || (event.action === "labeled" && event.label?.name !== retry)) return;
   const pr = target(context, request);
   const { marker, body, label, technical } = report(context, artifact);
   const path = pr.issue + "/comments";
@@ -194,7 +191,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const review = await consume(context, request);
       appendFileSync(process.env.GITHUB_OUTPUT!, "review=" + review + "\n");
     } else if (mode === "publish") {
-      await publish(context, readResult(process.argv[3]), request);
+      await publish(context, readResult(process.argv[3]), request, process.env.REVIEW_REQUESTED === "true");
     } else {
       throw new Error("Unknown publisher mode.");
     }

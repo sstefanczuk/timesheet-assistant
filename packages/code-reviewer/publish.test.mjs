@@ -97,6 +97,18 @@ test("synchronize only clears verdicts; unrelated label events do nothing", asyn
   assert.equal(comments.length, 0);
 });
 
+test("synchronize recovers a coalesced retry once for the current PR head", async () => {
+  const { labels, comments, request } = fixture("ai-cr:review", "ai-cr:failed");
+  const sync = { ...context, event: { ...context.event, action: "synchronize" } };
+  const requested = await consume(sync, request);
+  assert.equal(requested, true);
+  assert.deepEqual([...labels], ["keep"]);
+  await publish(sync, reviewed(), request, requested);
+  assert.equal(await consume(retry, request), false);
+  assert.equal(comments.length, 1);
+  assert.deepEqual([...labels], ["keep", "ai-cr:passed"]);
+});
+
 test("skipped and incomplete retries leave safe explanations without a verdict", async () => {
   for (const artifact of [{ status: "skipped", head }, { status: "incomplete" }]) {
     const { labels, comments, request } = fixture("ai-cr:review", "ai-cr:passed");

@@ -151,12 +151,12 @@ Pracować na gałęzi z main zawierającej zależność od pakietu. Brak migracj
 
 ### Phase 3: Publikacja i ponowienia
 #### Automated
-- [x] 3.1 Testy z atrapą REST pokrywają zmianę werdyktu, historię, powtórzenie HTTP, obce etykiety, zmianę SHA i częściowy błąd zapisu.
+- [x] 3.1 Testy z atrapą REST pokrywają zmianę werdyktu, historię, powtórzenie HTTP, obce etykiety, zmianę SHA i częściowy błąd zapisu. — 27d1604
 #### Manual
-- [x] 3.2 Porównać komentarze dla failed i błędu technicznego oraz widoczność SHA.
+- [x] 3.2 Porównać komentarze dla failed i błędu technicznego oraz widoczność SHA. — 27d1604
 
 ### Phase 4: Workflow i weryfikacja na GitHubie
 #### Automated
-- [ ] 4.1 node --test scripts/ai-review.test.cjs potwierdza triggery, izolację uprawnień, brak checkoutu head i niezależność od windows.yml.
+- [x] 4.1 node --test scripts/ai-review.test.cjs potwierdza triggery, izolację uprawnień, brak checkoutu head i niezależność od windows.yml.
 #### Manual
 - [ ] 4.2 Na GitHubie sprawdzić PR aplikacji, testów, dokumentacji i forka, ponowienie, push bez inferencji i kontrolowany błąd; potwierdzić brak zmiany wymaganego build.
