@@ -12,3 +12,19 @@ export const reviewSchema = z.object({
 });
 
 export type Review = z.infer<typeof reviewSchema>;
+
+const criterionSchema = z.strictObject({
+  score: z.number().int().min(1).max(10),
+  rationale: z.string().trim().min(1).max(500),
+});
+
+export const pullRequestSchema = z.strictObject({
+  summary: z.string().trim().min(1),
+  findings: reviewSchema.shape.findings,
+  scores: z.strictObject({
+    correctness: criterionSchema,
+    security: criterionSchema,
+    readability: criterionSchema,
+    testAdequacy: criterionSchema,
+  }),
+});
