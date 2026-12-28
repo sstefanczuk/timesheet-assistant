@@ -139,15 +139,15 @@ Pracować na gałęzi z main zawierającej zależność od pakietu. Brak migracj
 ## Progress
 ### Phase 1: Ocena przez istniejącego agenta
 #### Automated
-- [x] 1.1 Testy pakietu potwierdzają 7/7/7/7 → passed, 9/9/9/6 → failed, odrzucenie braków, ułamków i wartości poza skalą oraz izolację profili.
+- [x] 1.1 Testy pakietu potwierdzają 7/7/7/7 → passed, 9/9/9/6 → failed, odrzucenie braków, ułamków i wartości poza skalą oraz izolację profili. — f04819f
 #### Manual
-- [x] 1.2 Sprawdzić przykładowy raport i separację instrukcji od złośliwego opisu.
+- [x] 1.2 Sprawdzić przykładowy raport i separację instrukcji od złośliwego opisu. — f04819f
 
 ### Phase 2: Wybór zmian i composite action
 #### Automated
-- [ ] 2.1 Testy pakietu obejmują PR dokumentacyjny, narzędziowy, mieszany, testowy, rename, nietypowe nazwy, binaria, błędne SHA i limit ±1 bajt.
+- [x] 2.1 Testy pakietu obejmują PR dokumentacyjny, narzędziowy, mieszany, testowy, rename, nietypowe nazwy, binaria, błędne SHA i limit ±1 bajt.
 #### Manual
-- [ ] 2.2 Sprawdzić na fikcyjnym diffie, że adapter nie uruchamia instrukcji z PR i nie loguje treści ani sekretu.
+- [x] 2.2 Sprawdzić na fikcyjnym diffie, że adapter nie uruchamia instrukcji z PR i nie loguje treści ani sekretu.
 
 ### Phase 3: Publikacja i ponowienia
 #### Automated

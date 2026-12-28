@@ -1,4 +1,5 @@
 import { createCodexExec } from "ai-sdk-provider-codex-cli";
+import { fileURLToPath } from "node:url";
 
 export const codexProvider = createCodexExec({
   defaultSettings: {
@@ -18,6 +19,9 @@ export function createCiProvider(apiKey: string | undefined) {
       sandboxMode: "read-only",
       approvalMode: "never",
       configOverrides: { forced_login_method: "api" },
+      logger: false,
+      codexPath: fileURLToPath(new URL("../ci/codex.js", import.meta.url)),
+      allowNpx: false,
       env: { OPENAI_API_KEY: key, CODEX_API_KEY: key },
     },
   });
