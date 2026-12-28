@@ -1,0 +1,35 @@
+name: Reviewer readiness check
+on:
+  push:
+    branches: [test/ai-review-readiness-20261228]
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          ref: efe6e55e6cc576cd55840df97aa5ec98d8c4b8ba
+          persist-credentials: false
+      - working-directory: packages/code-reviewer
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          mkdir -p "$RUNNER_TEMP/probe-home"
+          export CODEX_HOME="$RUNNER_TEMP/probe-home"
+          node_modules/.bin/codex features list -c features.shell_tool=false -c features.code_mode_host=false -c features.apps=false -c features.plugins=false -c features.multi_agent=false -c features.multi_agent_v2=false | grep -E '^(apps |plugins |multi_agent |multi_agent_v2 |shell_tool |code_mode_host )'
+          node_modules/.bin/codex mcp list --json | jq length
+      - name: Check model access with a fixed minimal input
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          const headers={Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"};
+          for(const [path,opts] of [["models/gpt-6-sol",{}],["responses",{method:"POST",body:JSON.stringify({model:"gpt-6-sol",input:"Return OK.",max_output_tokens:64,store:false})}]]){
+            const r=await fetch("https://api.openai.com/v1/"+path,{...opts,headers,redirect:"error"});
+            const code=(await r.json()).error?.code;
+            console.log(path,r.status,["insufficient_quota","invalid_api_key","model_not_found","rate_limit_exceeded","billing_hard_limit_reached","unsupported_country_region_territory","organization_verification_required","invalid_request_error"].includes(code)?code:"-");
+          }
+          JS
