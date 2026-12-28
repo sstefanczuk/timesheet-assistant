@@ -11,6 +11,7 @@ public class DurationParserTests
     [InlineData("6h12m", 372)]
     [InlineData(" 6H   12M \t", 372)]
     [InlineData("90m", 90)]
+    [InlineData("01h30m", 90)]
     [InlineData("0h 1m", 1)]
     [InlineData("1h 0m", 60)]
     [InlineData("0001m", 1)]
