@@ -145,15 +145,15 @@ Pracować na gałęzi z main zawierającej zależność od pakietu. Brak migracj
 
 ### Phase 2: Wybór zmian i composite action
 #### Automated
-- [x] 2.1 Testy pakietu obejmują PR dokumentacyjny, narzędziowy, mieszany, testowy, rename, nietypowe nazwy, binaria, błędne SHA i limit ±1 bajt.
+- [x] 2.1 Testy pakietu obejmują PR dokumentacyjny, narzędziowy, mieszany, testowy, rename, nietypowe nazwy, binaria, błędne SHA i limit ±1 bajt. — 3328497
 #### Manual
-- [x] 2.2 Sprawdzić na fikcyjnym diffie, że adapter nie uruchamia instrukcji z PR i nie loguje treści ani sekretu.
+- [x] 2.2 Sprawdzić na fikcyjnym diffie, że adapter nie uruchamia instrukcji z PR i nie loguje treści ani sekretu. — 3328497
 
 ### Phase 3: Publikacja i ponowienia
 #### Automated
-- [ ] 3.1 Testy z atrapą REST pokrywają zmianę werdyktu, historię, powtórzenie HTTP, obce etykiety, zmianę SHA i częściowy błąd zapisu.
+- [x] 3.1 Testy z atrapą REST pokrywają zmianę werdyktu, historię, powtórzenie HTTP, obce etykiety, zmianę SHA i częściowy błąd zapisu.
 #### Manual
-- [ ] 3.2 Porównać komentarze dla failed i błędu technicznego oraz widoczność SHA.
+- [x] 3.2 Porównać komentarze dla failed i błędu technicznego oraz widoczność SHA.
 
 ### Phase 4: Workflow i weryfikacja na GitHubie
 #### Automated

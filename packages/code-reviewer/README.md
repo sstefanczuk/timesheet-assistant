@@ -30,3 +30,22 @@ Forward the prepared JSON as data, not a workflow expression. The composite
 action takes absolute input-path and result-path and an api-key. Use a
 separate inference job without Git write permissions. A skipped or incomplete
 input produces no verdict; an adapter failure exits nonzero without a report.
+
+## Publishing (trusted GitHub Actions job)
+
+Use the built package with a job-scoped `GITHUB_TOKEN` (pull-requests: write)
+and the standard GitHub event, repository, run ID and attempt variables. Serialize
+operations per PR. Do not pass this token to the model.
+
+1. Run `node dist/ci/publish.js consume` before classification. It removes the
+   retry label for a requested retry and writes `review=true` or `review=false`
+   to GITHUB_OUTPUT. A synchronize event clears the verdict without a review.
+2. For `review=true`, run `node dist/ci/publish.js publish RESULT` even if the
+   analysis failed. Use the current attempt's result path, missing on failure.
+   The publisher appends a comment for the event SHA and reconciles the labels.
+   A negative score is successful publication. An invalid or missing result
+   reports a technical error without a verdict and exits nonzero.
+
+Retry a failed publication with the same run ID, attempt and artifact to reuse
+the bot comment. A new attempt creates a new history entry. Comments and labels
+are separate REST writes; after a GitHub outage check their state and retry.
