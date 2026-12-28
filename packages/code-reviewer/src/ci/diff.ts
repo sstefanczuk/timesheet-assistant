@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
@@ -106,7 +106,9 @@ export function prepare(event: unknown, run = git): z.infer<typeof preparedSchem
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"));
-    writeFileSync(process.argv[2], JSON.stringify(prepare(event)), { flag: "wx", mode: 0o600 });
+    const data = prepare(event);
+    writeFileSync(process.argv[2], JSON.stringify(data), { flag: "wx", mode: 0o600 });
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "status=" + data.status + "\n");
   } catch {
     console.error("Could not prepare review input.");
     process.exitCode = 1;
