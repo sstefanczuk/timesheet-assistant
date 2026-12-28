@@ -39,7 +39,7 @@ public static partial class DurationParser
             return false;
         }
 
-        var total = (long)hours * 60 + remainder;
+        var total = (long)hours * 60L + remainder;
 
         if (total is < 1 or > 1440)
         {
